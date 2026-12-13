@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import SystemConfiguration
 import UniformTypeIdentifiers
 
@@ -34,11 +34,6 @@ extension DeviceInfo {
     /// Marketing name of the model, such as "iPad Pro (11-inch) (3rd generation)".
     var modelName: String? {
         modelType?.localizedDescription
-    }
-
-    /// Picture of the model, as shown by the Finder.
-    var modelIcon: NSImage? {
-        modelType.map { NSWorkspace.shared.icon(for: $0) }
     }
 
     var isConnectedOverNetwork: Bool {

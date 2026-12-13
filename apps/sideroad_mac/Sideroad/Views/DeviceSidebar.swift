@@ -25,6 +25,8 @@ struct DeviceSidebar: View {
                 }
             }
         }
+        // The app is installed on the selected device: keep it until the end.
+        .disabled(model.isWorking)
     }
 }
 

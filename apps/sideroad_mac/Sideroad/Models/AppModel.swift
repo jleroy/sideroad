@@ -10,8 +10,8 @@ final class AppModel {
     private(set) var devices: [DeviceInfo] = []
     var selectedDeviceID: DeviceInfo.ID?
 
-    /// App opened for signing, shown in a sheet.
-    var openedPackage: OpenedPackage?
+    /// App opened for signing, shown in place of the drop zone.
+    private(set) var session: SigningSession?
     private(set) var isOpeningPackage = false
     /// Whether the open panel is shown.
     var isImporterPresented = false
@@ -55,29 +55,40 @@ final class AppModel {
             devices.removeAll { $0.id == device.id }
             devices.append(device)
             devices.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
-            if selectedDevice == nil || selectedDevice?.kind == .mac {
-                selectedDeviceID = (connectedDevices.first ?? thisMac)?.id
+            if selectedDevice == nil {
+                selectedDeviceID = (thisMac ?? connectedDevices.first)?.id
             }
         case .disconnected(let id):
             devices.removeAll { $0.id == id }
             if selectedDeviceID == id {
-                selectedDeviceID = (connectedDevices.first ?? thisMac)?.id
+                selectedDeviceID = (thisMac ?? connectedDevices.first)?.id
             }
         }
     }
 
     // MARK: Packages
 
-    /// Opens an `.ipa` or `.tipa` file and shows the signing sheet.
+    /// Whether an app is being installed or exported.
+    var isWorking: Bool {
+        session?.isWorking ?? false
+    }
+
+    /// Closes the opened app, to go back to the drop zone.
+    func closePackage() {
+        guard !isWorking else { return }
+        session = nil
+    }
+
+    /// Opens an `.ipa` or `.tipa` file, in place of the opened app.
     func open(_ url: URL) {
-        guard !isOpeningPackage else { return }
+        guard !isOpeningPackage, !isWorking else { return }
         isOpeningPackage = true
 
         Task {
             defer { isOpeningPackage = false }
             do {
                 let package = try await openPackage(path: url.path(percentEncoded: false))
-                openedPackage = try OpenedPackage(url: url, package: package)
+                session = SigningSession(opened: try OpenedPackage(url: url, package: package))
             } catch {
                 presentedError = PresentedError(
                     title: String(localized: "The app could not be opened."),

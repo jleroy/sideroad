@@ -6,6 +6,11 @@ struct PresentedError: Identifiable {
     let title: String
     let message: String
 
+    init(title: String, message: String) {
+        self.title = title
+        self.message = message
+    }
+
     init(title: String, error: any Error) {
         self.title = title
         self.message = Self.message(for: error)

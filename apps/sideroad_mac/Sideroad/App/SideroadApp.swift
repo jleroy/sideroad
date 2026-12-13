@@ -12,7 +12,9 @@ struct SideroadApp: App {
         Window("Sideroad", id: "main") {
             ContentView()
                 .environment(appDelegate.model)
+                .frame(width: 860, height: 748)
         }
+        .windowResizability(.contentSize)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Open…") {

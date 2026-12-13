@@ -5,44 +5,16 @@ struct DeviceDetailView: View {
     let device: DeviceInfo
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            DeviceHeader(device: device)
-            DropZone()
+        Group {
+            if let session = model.session {
+                PackageEditor(session: session)
+            } else {
+                DropZone()
+                    .padding(20)
+            }
         }
-        .padding(20)
         .navigationTitle(device.displayName)
-    }
-}
-
-/// Picture, name, model and system of the device.
-private struct DeviceHeader: View {
-    let device: DeviceInfo
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Group {
-                if let icon = device.modelIcon {
-                    Image(nsImage: icon)
-                        .resizable()
-                        .scaledToFit()
-                } else {
-                    Image(systemName: device.symbolName)
-                        .resizable()
-                        .scaledToFit()
-                        .foregroundStyle(.secondary)
-                        .padding(6)
-                }
-            }
-            .frame(width: 64, height: 64)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(device.displayName)
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                Text(device.summary)
-                    .foregroundStyle(.secondary)
-            }
-        }
+        .navigationSubtitle(device.summary)
     }
 }
 
