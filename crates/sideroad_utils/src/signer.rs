@@ -63,6 +63,8 @@ impl Signer {
         }
 
         if self.options.features.support_game_mode {
+            // iOS 18.6 and later; `GCSupportsGameMode` for iOS 18.0 to 18.5.
+            bundle.set_info_plist_key("LSSupportsGameMode", true)?;
             bundle.set_info_plist_key("GCSupportsGameMode", true)?;
         }
 
