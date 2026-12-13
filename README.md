@@ -42,11 +42,11 @@ binary).
 
 ## Building
 
-Install the Xcode Command Line Tools with `xcode-select --install`.
+Install [Xcode](https://developer.apple.com/xcode/) 27 or later.
 Install [Rust](https://rustup.rs), then build the app:
 
 ```sh
-make PROFILE=release BUNDLE=1
+make PROFILE=release
 make install
 ```
 
