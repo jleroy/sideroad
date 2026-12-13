@@ -12,13 +12,15 @@ BUNDLE ?= 0
 
 APP_BUNDLE := dist/$(APP_NAME).app
 
-clean:
-	@rm -rf ./dist
-	@rm -rf ./build
+# Cargo calls the debug profile "dev"
+CARGO_PROFILE := $(if $(filter debug,$(PROFILE)),dev,$(PROFILE))
 
-macos:
+.DEFAULT_GOAL := build
+.PHONY: build clean install
+
+build:
 	@mkdir -p dist
-	@cargo build --bins --workspace --$(PROFILE)
+	@cargo build --bins --workspace --profile $(CARGO_PROFILE)
 	@cp target/$(PROFILE)/$(APP_BIN) dist/$(APP_BIN)
 	@cp target/$(PROFILE)/$(CLI_BIN) dist/$(CLI_BIN)
 ifeq ($(BUNDLE),1)
@@ -30,6 +32,10 @@ ifeq ($(BUNDLE),1)
 		/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $$VERSION" $(APP_BUNDLE)/Contents/Info.plist; \
 		/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $$VERSION" $(APP_BUNDLE)/Contents/Info.plist
 endif
+
+clean:
+	@rm -rf ./dist
+	@rm -rf ./build
 
 install:
 	@rm -rf $(APPDIR)/$(APP_NAME).app

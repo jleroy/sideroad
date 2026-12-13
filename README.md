@@ -46,7 +46,7 @@ Install the Xcode Command Line Tools with `xcode-select --install`.
 Install [Rust](https://rustup.rs), then build the app:
 
 ```sh
-make macos PROFILE=release BUNDLE=1
+make PROFILE=release BUNDLE=1
 make install
 ```
 
