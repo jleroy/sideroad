@@ -14,9 +14,13 @@ APP_BUNDLE := dist/$(APP_NAME).app
 
 # Cargo calls the debug profile "dev"
 CARGO_PROFILE := $(if $(filter debug,$(PROFILE)),dev,$(PROFILE))
+# Static library and Swift bindings used by the macOS app
+FFI_CRATE := sideroad_ffi
+FFI_LIB := target/$(PROFILE)/lib$(FFI_CRATE).a
+FFI_BINDINGS := target/uniffi/swift
 
 .DEFAULT_GOAL := build
-.PHONY: build clean install
+.PHONY: build swift-bindings clean install
 
 build:
 	@mkdir -p dist
@@ -32,6 +36,13 @@ ifeq ($(BUNDLE),1)
 		/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $$VERSION" $(APP_BUNDLE)/Contents/Info.plist; \
 		/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $$VERSION" $(APP_BUNDLE)/Contents/Info.plist
 endif
+
+swift-bindings:
+	@cargo build --package $(FFI_CRATE) --lib --profile $(CARGO_PROFILE)
+	@rm -rf $(FFI_BINDINGS)
+	@cargo run --quiet --package $(FFI_CRATE) --bin uniffi-bindgen-swift -- \
+		--swift-sources --headers --modulemap --modulemap-filename module.modulemap \
+		$(FFI_LIB) $(FFI_BINDINGS)
 
 clean:
 	@rm -rf ./dist

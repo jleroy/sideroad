@@ -6,6 +6,7 @@ members = [
     "3rdparty/decompress",
     "3rdparty/omnisette",
     "crates/sideroad_core",
+    "crates/sideroad_ffi",
     "crates/sideroad_gestalt",
     "crates/sideroad_store",
     "crates/sideroad_utils",

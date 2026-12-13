@@ -1,0 +1,44 @@
+/// Errors reported to Swift. The message is meant to be shown to the user.
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum SideroadError {
+    /// The operation was cancelled by the user.
+    #[error("The operation was cancelled.")]
+    Cancelled,
+    /// No device matches the given identifier: it was probably disconnected.
+    #[error("The device is no longer connected.")]
+    DeviceNotFound,
+    /// No account matches the given email address.
+    #[error("The account was not found.")]
+    AccountNotFound,
+    /// Any other failure.
+    #[error("{message}")]
+    Failed { message: String },
+}
+
+impl SideroadError {
+    pub(crate) fn failed(message: impl ToString) -> Self {
+        Self::Failed {
+            message: message.to_string(),
+        }
+    }
+}
+
+impl From<sideroad_utils::Error> for SideroadError {
+    fn from(error: sideroad_utils::Error) -> Self {
+        Self::failed(error)
+    }
+}
+
+impl From<sideroad_core::Error> for SideroadError {
+    fn from(error: sideroad_core::Error) -> Self {
+        Self::failed(error)
+    }
+}
+
+impl From<std::io::Error> for SideroadError {
+    fn from(error: std::io::Error) -> Self {
+        Self::failed(error)
+    }
+}
+
+pub(crate) type Result<T, E = SideroadError> = std::result::Result<T, E>;
