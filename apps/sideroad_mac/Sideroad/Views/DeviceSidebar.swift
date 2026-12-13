@@ -1,0 +1,51 @@
+import SwiftUI
+
+struct DeviceSidebar: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+
+        List(selection: $model.selectedDeviceID) {
+            if let mac = model.thisMac {
+                Section("This Mac") {
+                    DeviceRow(device: mac)
+                        .tag(mac.id)
+                }
+            }
+            Section("Devices") {
+                ForEach(model.connectedDevices) { device in
+                    DeviceRow(device: device)
+                        .tag(device.id)
+                }
+                if model.connectedDevices.isEmpty {
+                    Text("No Devices Connected")
+                        .foregroundStyle(.secondary)
+                        .selectionDisabled()
+                }
+            }
+        }
+    }
+}
+
+private struct DeviceRow: View {
+    let device: DeviceInfo
+
+    var body: some View {
+        Label {
+            HStack {
+                Text(device.displayName)
+                    .lineLimit(1)
+                Spacer()
+                if device.isConnectedOverNetwork {
+                    Image(systemName: "wifi")
+                        .foregroundStyle(.secondary)
+                        .help("Connected over Wi‑Fi")
+                        .accessibilityLabel("Connected over Wi‑Fi")
+                }
+            }
+        } icon: {
+            Image(systemName: device.symbolName)
+        }
+    }
+}

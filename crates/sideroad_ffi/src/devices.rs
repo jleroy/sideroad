@@ -4,7 +4,9 @@ use std::sync::{Arc, LazyLock, Mutex};
 use futures::StreamExt;
 use idevice::IdeviceService;
 use idevice::lockdown::LockdownClient;
-use idevice::usbmuxd::{Connection, UsbmuxdAddr, UsbmuxdConnection, UsbmuxdDevice, UsbmuxdListenEvent};
+use idevice::usbmuxd::{
+    Connection, UsbmuxdAddr, UsbmuxdConnection, UsbmuxdDevice, UsbmuxdListenEvent,
+};
 use sideroad_utils::Device;
 
 use crate::error::{Result, SideroadError};
@@ -51,6 +53,14 @@ impl DeviceKind {
             _ => Self::Unknown,
         }
     }
+
+    /// Guesses the kind from a product type such as "iPhone13,2", for devices
+    /// that don't report their class.
+    fn from_product_type(product_type: &str) -> Self {
+        Self::from_device_class(
+            product_type.trim_end_matches(|c: char| c.is_ascii_digit() || c == ','),
+        )
+    }
 }
 
 /// How the device is connected to this Mac.
@@ -70,6 +80,8 @@ pub struct DeviceInfo {
     pub name: String,
     pub kind: DeviceKind,
     pub connection: ConnectionKind,
+    /// Model identifier, such as "iPhone13,1". Empty for this Mac.
+    pub model_identifier: String,
     /// iOS version, such as "26.1". Empty for this Mac.
     pub os_version: String,
 }
@@ -101,6 +113,7 @@ pub fn start_device_monitor(observer: Arc<dyn DeviceObserver>) {
             name: device.name.clone(),
             kind: DeviceKind::Mac,
             connection: ConnectionKind::Local,
+            model_identifier: String::new(),
             os_version: String::new(),
         });
         DEVICES.lock().unwrap().insert(THIS_MAC_ID, device);
@@ -154,11 +167,16 @@ async fn add_device(usbmuxd_device: UsbmuxdDevice, observer: &dyn DeviceObserver
         _ => ConnectionKind::Network,
     };
 
-    let (name, kind, os_version) = match device_values(&usbmuxd_device).await {
+    let (name, kind, model_identifier, os_version) = match device_values(&usbmuxd_device).await {
         Ok(values) => values,
         Err(e) => {
             log::warn!("Cannot read the details of {}: {e}", usbmuxd_device.udid);
-            (String::new(), DeviceKind::Unknown, String::new())
+            (
+                String::new(),
+                DeviceKind::Unknown,
+                String::new(),
+                String::new(),
+            )
         }
     };
 
@@ -175,6 +193,7 @@ async fn add_device(usbmuxd_device: UsbmuxdDevice, observer: &dyn DeviceObserver
         name,
         kind,
         connection,
+        model_identifier,
         os_version,
     };
 
@@ -182,10 +201,10 @@ async fn add_device(usbmuxd_device: UsbmuxdDevice, observer: &dyn DeviceObserver
     observer.device_connected(info);
 }
 
-/// Reads the name, class and iOS version of a device.
+/// Reads the name, kind, model identifier and iOS version of a device.
 async fn device_values(
     usbmuxd_device: &UsbmuxdDevice,
-) -> Result<(String, DeviceKind, String), idevice::IdeviceError> {
+) -> Result<(String, DeviceKind, String, String), idevice::IdeviceError> {
     let provider = usbmuxd_device.to_provider(UsbmuxdAddr::default(), "sideroad_info");
     let mut lockdown = LockdownClient::connect(&provider).await?;
     let values = lockdown.get_value(None, None).await?;
@@ -199,9 +218,16 @@ async fn device_values(
             .to_string()
     };
 
+    let product_type = string("ProductType");
+    let kind = match DeviceKind::from_device_class(&string("DeviceClass")) {
+        DeviceKind::Unknown => DeviceKind::from_product_type(&product_type),
+        kind => kind,
+    };
+
     Ok((
         string("DeviceName"),
-        DeviceKind::from_device_class(&string("DeviceClass")),
+        kind,
+        product_type,
         string("ProductVersion"),
     ))
 }
