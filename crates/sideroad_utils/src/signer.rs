@@ -74,7 +74,11 @@ impl Signer {
 
         if self.options.mode != SignerMode::Adhoc && self.options.custom_identifier.is_none() {
             if let (Some(identifier), Some(team_id)) = (identifier.as_ref(), team_id.as_ref()) {
-                self.options.custom_identifier = Some(format!("{identifier}.{team_id}"));
+                // An app signed before already has the team ID: don't append
+                // it a second time, which would need a new App ID.
+                if !identifier.split('.').any(|part| part == team_id.as_str()) {
+                    self.options.custom_identifier = Some(format!("{identifier}.{team_id}"));
+                }
             }
         }
 
