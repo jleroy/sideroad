@@ -125,7 +125,6 @@ pub struct SigningOptions {
     /// `.bundle`, `.appex`).
     pub tweaks: Vec<String>,
     pub force_file_sharing: bool,
-    pub force_ipad_fullscreen: bool,
     pub force_game_mode: bool,
     pub force_pro_motion: bool,
     pub force_liquid_glass: bool,
@@ -150,7 +149,6 @@ impl From<&SignerOptions> for SigningOptions {
                 .map(|p| p.to_string_lossy().into_owned())
                 .collect(),
             force_file_sharing: options.features.support_file_sharing,
-            force_ipad_fullscreen: options.features.support_ipad_fullscreen,
             force_game_mode: options.features.support_game_mode,
             force_pro_motion: options.features.support_pro_motion,
             force_liquid_glass: options.features.support_liquid_glass,
@@ -180,7 +178,6 @@ impl SigningOptions {
         options.tweaks = (!self.tweaks.is_empty())
             .then(|| self.tweaks.iter().map(PathBuf::from).collect());
         options.features.support_file_sharing = self.force_file_sharing;
-        options.features.support_ipad_fullscreen = self.force_ipad_fullscreen;
         options.features.support_game_mode = self.force_game_mode;
         options.features.support_pro_motion = self.force_pro_motion;
         options.features.support_liquid_glass = self.force_liquid_glass;
