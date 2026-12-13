@@ -411,6 +411,8 @@ impl Signer {
         }
 
         let mut entitlements_xml = entitlements_xml.clone();
+        // Entitlements the provisioning profile of this bundle allows.
+        let mut allowed_entitlements: Option<plist::Dictionary> = None;
 
         // Only Apps and AppExtensions should have entitlements from provisioning profiles
         // Dylibs, frameworks, and other components should be signed without entitlements
@@ -450,6 +452,7 @@ impl Signer {
                 if let Ok(ent_xml) = prov.entitlements_as_bytes() {
                     entitlements_xml = String::from_utf8_lossy(&ent_xml).to_string();
                 }
+                allowed_entitlements = Some(prov.entitlements().clone());
             }
         }
 
@@ -457,6 +460,9 @@ impl Signer {
             if self.options.embedding.single_profile {
                 if let Some(ent_path) = &self.options.custom_entitlements {
                     let ent_bytes = std::fs::read(ent_path)?;
+                    if let Some(allowed) = &allowed_entitlements {
+                        Self::check_custom_entitlements(&ent_bytes, allowed)?;
+                    }
                     entitlements_xml = String::from_utf8_lossy(&ent_bytes).to_string();
                 }
             }
@@ -465,6 +471,34 @@ impl Signer {
 
         UnifiedSigner::new(settings).sign_path_in_place(bundle.bundle_dir())?;
 
+        Ok(())
+    }
+
+    /// Fails if the custom entitlements are not a property list, or contain
+    /// entitlements the provisioning profile doesn't allow: the device would
+    /// refuse the app only after it is sent.
+    fn check_custom_entitlements(
+        entitlements: &[u8],
+        allowed: &plist::Dictionary,
+    ) -> Result<(), Error> {
+        let entitlements = Value::from_reader(std::io::Cursor::new(entitlements))
+            .ok()
+            .and_then(Value::into_dictionary)
+            .ok_or_else(|| {
+                Error::Other("The entitlements file isn't a valid property list.".into())
+            })?;
+
+        let refused: Vec<&str> = entitlements
+            .keys()
+            .filter(|key| !allowed.contains_key(key))
+            .map(String::as_str)
+            .collect();
+        if !refused.is_empty() {
+            return Err(Error::Other(format!(
+                "The provisioning profile doesn't allow these entitlements: {}.",
+                refused.join(", ")
+            )));
+        }
         Ok(())
     }
 
