@@ -8,6 +8,25 @@ pub struct GsaAccount {
     xcode_gs_token: String,
     #[serde(default)]
     team_id: String,
+    /// Teams of the account, saved at sign-in so they can be shown without
+    /// asking Apple.
+    #[serde(default)]
+    teams: Vec<GsaTeam>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+pub struct GsaTeam {
+    pub team_id: String,
+    pub name: String,
+}
+
+impl From<&sideroad_core::developer::qh::teams::Team> for GsaTeam {
+    fn from(team: &sideroad_core::developer::qh::teams::Team) -> Self {
+        GsaTeam {
+            team_id: team.team_id.clone(),
+            name: team.name.clone(),
+        }
+    }
 }
 
 impl GsaAccount {
@@ -24,6 +43,7 @@ impl GsaAccount {
             adsid,
             xcode_gs_token,
             team_id,
+            teams: Vec::new(),
         }
     }
     pub fn email(&self) -> &String {
@@ -44,6 +64,12 @@ impl GsaAccount {
     pub fn set_team_id(&mut self, team_id: String) {
         self.team_id = team_id;
     }
+    pub fn teams(&self) -> &[GsaTeam] {
+        &self.teams
+    }
+    pub fn set_teams(&mut self, teams: Vec<GsaTeam>) {
+        self.teams = teams;
+    }
 }
 
 pub async fn account_from_session(
@@ -62,11 +88,7 @@ pub async fn account_from_session(
         teams_response.teams[0].team_id.clone()
     };
 
-    Ok(GsaAccount::new(
-        email,
-        first_name,
-        adsid,
-        xcode_gs_token,
-        team_id,
-    ))
+    let mut account = GsaAccount::new(email, first_name, adsid, xcode_gs_token, team_id);
+    account.set_teams(teams_response.teams.iter().map(GsaTeam::from).collect());
+    Ok(account)
 }

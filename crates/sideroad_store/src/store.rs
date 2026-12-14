@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use sideroad_core::Error;
 
-use crate::{GsaAccount, RefreshDevice};
+use crate::{GsaAccount, GsaTeam, RefreshDevice};
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
 pub struct AccountStore {
@@ -166,7 +166,8 @@ impl AccountStore {
             teams_response.teams[0].team_id.clone()
         };
 
-        let account = GsaAccount::new(email, first_name, adsid, xcode_gs_token, team_id);
+        let mut account = GsaAccount::new(email, first_name, adsid, xcode_gs_token, team_id);
+        account.set_teams(teams_response.teams.iter().map(GsaTeam::from).collect());
 
         self.accounts_add(account).await?;
 
@@ -185,6 +186,19 @@ impl AccountStore {
     pub fn update_account_team_sync(&mut self, email: &str, team_id: String) -> Result<(), Error> {
         if let Some(account) = self.accounts.get_mut(email) {
             account.set_team_id(team_id);
+            self.save_sync()
+        } else {
+            Err(Error::Parse)
+        }
+    }
+
+    pub fn update_account_teams_sync(
+        &mut self,
+        email: &str,
+        teams: Vec<GsaTeam>,
+    ) -> Result<(), Error> {
+        if let Some(account) = self.accounts.get_mut(email) {
+            account.set_teams(teams);
             self.save_sync()
         } else {
             Err(Error::Parse)

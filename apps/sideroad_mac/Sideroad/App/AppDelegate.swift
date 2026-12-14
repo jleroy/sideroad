@@ -3,6 +3,7 @@ import AppKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
+    let accounts = AccountsModel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.startMonitoringDevices()

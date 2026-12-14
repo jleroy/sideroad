@@ -12,8 +12,9 @@ struct SideroadApp: App {
         Window("Sideroad", id: "main") {
             ContentView()
                 .environment(appDelegate.model)
+                .environment(appDelegate.accounts)
         }
-        .defaultSize(width: 860, height: 590)
+        .defaultSize(width: 860, height: 635)
         .defaultPosition(.center)
         .commands {
             CommandGroup(replacing: .newItem) {
@@ -22,6 +23,11 @@ struct SideroadApp: App {
                 }
                 .keyboardShortcut("o")
             }
+        }
+
+        Settings {
+            SettingsView()
+                .environment(appDelegate.accounts)
         }
     }
 }

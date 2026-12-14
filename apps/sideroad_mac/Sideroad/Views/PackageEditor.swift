@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// it and their progress.
 struct PackageEditor: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openSettings) private var openSettings
     @Bindable var session: SigningSession
 
     var body: some View {
@@ -44,8 +45,15 @@ struct PackageEditor: View {
                 set: { if !$0 { session.presentedError = nil } }
             ),
             presenting: session.presentedError
-        ) { _ in
-            Button("OK") {}
+        ) { error in
+            if error.needsAccount {
+                Button("Open Settings…") {
+                    openSettings()
+                }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK") {}
+            }
         } message: { error in
             Text(error.message)
         }
@@ -186,6 +194,7 @@ private struct SigningForm: View {
                     Text(session.options.mode.explanation)
                 }
                 if session.options.mode == .appleAccount {
+                    TeamPicker(session: session)
                     Toggle(isOn: $session.options.onlyRegisterMainBundle) {
                         Text("Only register the main app")
                         Text("Don’t register the app extensions and embedded apps (such as Apple Watch apps) with your Apple Account.")
@@ -366,6 +375,70 @@ private extension SigningMode {
             "Sign without a certificate, for jailbroken devices."
         case .unmodified:
             "Install the app as it is, without changing or signing it again."
+        }
+    }
+}
+
+// MARK: - Team
+
+/// Team of an Apple Account used to sign apps, like the Team menu of Xcode.
+private struct TeamPicker: View {
+    @Environment(AccountsModel.self) private var accounts
+    @Environment(\.openSettings) private var openSettings
+    let session: SigningSession
+
+    private enum Choice: Hashable {
+        case team(email: String, id: String)
+        case addAccount
+    }
+
+    var body: some View {
+        Picker(selection: selection) {
+            if accounts.accounts.isEmpty {
+                Text("None").tag(Choice?.none)
+            }
+            ForEach(accounts.accounts, id: \.email) { account in
+                Section(account.email) {
+                    ForEach(account.teams, id: \.id) { team in
+                        Text("\(team.name) (\(team.id))")
+                            .tag(Choice?.some(.team(email: account.email, id: team.id)))
+                    }
+                }
+            }
+            Divider()
+            Text("Add an Account…").tag(Choice?.some(.addAccount))
+        } label: {
+            Text("Team")
+            if accounts.accounts.isEmpty {
+                Text("Add an Apple Account to sign apps.")
+            }
+        }
+    }
+
+    private var selection: Binding<Choice?> {
+        Binding {
+            guard let account = accounts.signingAccount,
+                  let id = accounts.teamID(of: account)
+            else { return nil }
+            return .team(email: account.email, id: id)
+        } set: { choice in
+            switch choice {
+            case .team(let email, let id):
+                guard let account = accounts.accounts.first(where: { $0.email == email }) else { return }
+                do {
+                    try accounts.selectTeam(id, of: account)
+                } catch {
+                    session.presentedError = PresentedError(
+                        title: String(localized: "The team could not be changed."),
+                        error: error
+                    )
+                }
+            case .addAccount:
+                openSettings()
+                accounts.isSigningIn = true
+            case nil:
+                break
+            }
         }
     }
 }

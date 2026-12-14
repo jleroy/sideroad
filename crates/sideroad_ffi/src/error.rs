@@ -7,6 +7,9 @@ pub enum SideroadError {
     /// No device matches the given identifier: it was probably disconnected.
     #[error("The device is no longer connected.")]
     DeviceNotFound,
+    /// No Apple Account is set up to sign apps.
+    #[error("Add an Apple Account in the settings first.")]
+    NoAccount,
     /// No account matches the given email address.
     #[error("The account was not found.")]
     AccountNotFound,
