@@ -177,10 +177,13 @@ private struct SigningForm: View {
             }
 
             Section {
-                Picker("Signing mode", selection: $session.options.mode) {
+                Picker(selection: $session.options.mode) {
                     Text("Apple Account").tag(SigningMode.appleAccount)
                     Text("Ad Hoc").tag(SigningMode.adHoc)
                     Text("Don’t Sign").tag(SigningMode.unmodified)
+                } label: {
+                    Text("Signing mode")
+                    Text(session.options.mode.explanation)
                 }
                 if session.options.mode == .appleAccount {
                     Toggle(isOn: $session.options.onlyRegisterMainBundle) {
@@ -208,10 +211,6 @@ private struct SigningForm: View {
                 }
             } header: {
                 Text("Signing")
-            } footer: {
-                Text(session.options.mode.explanation)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
 
             // The app is installed as it is without signing: nothing can change.
@@ -262,10 +261,13 @@ private struct SigningForm: View {
                     }
                 }
             }
-            LabeledContent("Tweaks") {
+            LabeledContent {
                 Button("Add…") {
                     choose(.tweaks)
                 }
+            } label: {
+                Text("Tweaks")
+                Text("Tweaks are .deb, .dylib, .framework, .bundle or .appex files injected into the app.")
             }
             ForEach(session.options.tweaks, id: \.self) { path in
                 HStack {
@@ -281,10 +283,6 @@ private struct SigningForm: View {
             }
         } header: {
             Text("Advanced")
-        } footer: {
-            Text("Tweaks are .deb, .dylib, .framework, .bundle or .appex files injected into the app.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
         }
     }
 
