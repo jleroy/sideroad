@@ -2,7 +2,7 @@
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum SideroadError {
     /// The operation was cancelled by the user.
-    #[error("The operation was cancelled.")]
+    #[error("The operation was canceled.")]
     Cancelled,
     /// No device matches the given identifier: it was probably disconnected.
     #[error("The device is no longer connected.")]

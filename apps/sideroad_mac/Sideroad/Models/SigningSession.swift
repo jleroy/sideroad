@@ -22,6 +22,10 @@ final class SigningSession {
     var presentedError: PresentedError?
     /// Whether the certificate reset alert is shown.
     var isCertificateResetPresented = false
+    /// The user cancelled the installation, which stops at the next step.
+    private(set) var isCancelling = false
+
+    private var cancellation: InstallCancellation?
 
     private var certificateResetContinuation: CheckedContinuation<Bool, Never>?
 
@@ -71,6 +75,19 @@ final class SigningSession {
 
     var isWorking: Bool {
         if case .working = phase { true } else { false }
+    }
+
+    /// Whether the installation can still be canceled: not during its last
+    /// step.
+    var canCancel: Bool {
+        guard case .working(let step, _) = phase, !isCancelling else { return false }
+        return ![.installing, .exporting, .finished].contains(step)
+    }
+
+    /// Cancels the installation, and goes back to the options.
+    func cancel() {
+        guard canCancel, cancellation?.cancel() == true else { return }
+        isCancelling = true
     }
 
     /// Signs the app, then installs it on the device.
@@ -126,6 +143,9 @@ final class SigningSession {
     ) {
         guard !isWorking else { return }
         phase = .working(.checkingAccount, fraction: 0)
+        isCancelling = false
+        let cancellation = InstallCancellation()
+        self.cancellation = cancellation
 
         let (updates, continuation) = AsyncStream<(InstallStep, Double)>.makeStream()
         let progress = ProgressForwarder(continuation: continuation)
@@ -146,7 +166,8 @@ final class SigningSession {
                     options: options,
                     deviceId: deviceID,
                     progress: progress,
-                    confirmation: confirmation
+                    confirmation: confirmation,
+                    cancellation: cancellation
                 )
                 continuation.finish()
                 if let path = result.exportedPath, let destination {
@@ -155,6 +176,8 @@ final class SigningSession {
                 } else {
                     phase = .installed(deviceName: deviceName ?? "")
                 }
+            } catch SideroadError.Cancelled {
+                phase = .idle
             } catch {
                 phase = .idle
                 presentedError = PresentedError(

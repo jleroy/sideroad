@@ -22,7 +22,7 @@ struct PresentedError: Identifiable {
         }
         switch error {
         case .Cancelled:
-            return String(localized: "The operation was cancelled.")
+            return String(localized: "The operation was canceled.")
         case .DeviceNotFound:
             return String(localized: "The device is no longer connected.")
         case .AccountNotFound:

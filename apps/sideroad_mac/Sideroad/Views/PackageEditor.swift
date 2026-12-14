@@ -64,12 +64,20 @@ private struct StatusBar: View {
                 Spacer()
             case .working(let step, let fraction):
                 ProgressView(value: fraction) {
-                    if step == .sending {
+                    if session.isCancelling {
+                        Text("Canceling…")
+                    } else if step == .sending {
                         Text("\(Text(step.title)) This can take a few minutes.")
                     } else {
                         Text(step.title)
                     }
                 }
+                Button("Cancel") {
+                    session.cancel()
+                }
+                .keyboardShortcut(.cancelAction)
+                .disabled(!session.canCancel)
+                .help(cancelHelp(for: step))
             case .installed(let deviceName):
                 ResultLabel("Installed on “\(deviceName)”", dismiss: session.dismissResult)
                 Spacer()
@@ -100,6 +108,14 @@ private struct StatusBar: View {
             }
         }
         .frame(minHeight: 28)
+    }
+}
+
+private func cancelHelp(for step: InstallStep) -> LocalizedStringKey {
+    switch step {
+    case .installing: "The app is being installed. This step can’t be canceled."
+    case .exporting: "The app is being exported. This step can’t be canceled."
+    default: ""
     }
 }
 
