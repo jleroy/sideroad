@@ -336,7 +336,7 @@ private struct InfoButton: View {
 }
 
 /// Icon button in a section header, replaced by a spinner while loading.
-private struct RefreshButton: View {
+struct RefreshButton: View {
     let title: LocalizedStringKey
     let isLoading: Bool
     let action: () async -> Void

@@ -30,6 +30,14 @@ struct ContentView: View {
                 model.open(url)
             }
         }
+        .sheet(isPresented: $model.isPairingPresented) {
+            if let device = model.selectedDevice {
+                PairingSheet(device: device)
+            }
+        }
+        .sheet(item: $model.deviceToTrust) { device in
+            TrustSheet(device: device)
+        }
         .alert(
             model.presentedError?.title ?? "",
             isPresented: Binding(

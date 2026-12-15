@@ -15,6 +15,19 @@ struct DeviceDetailView: View {
         }
         .navigationTitle(device.displayName)
         .navigationSubtitle(device.summary)
+        .toolbar {
+            if device.kind != .mac {
+                ToolbarItem {
+                    Button("Pairing File…", systemImage: "link") {
+                        model.showPairing()
+                    }
+                    .disabled(!model.canShowPairing)
+                    .help(device.supportsPairingFiles
+                        ? "Install the pairing file of this device in its apps."
+                        : "Pairing files need iOS 17.4 or later.")
+                }
+            }
+        }
     }
 }
 

@@ -23,6 +23,16 @@ struct SideroadApp: App {
                 }
                 .keyboardShortcut("o")
             }
+            CommandMenu("Device") {
+                Button("Pairing File…") {
+                    appDelegate.model.showPairing()
+                }
+                .disabled(!appDelegate.model.canShowPairing)
+                Button("Trust This Mac…") {
+                    appDelegate.model.trustSelectedDevice()
+                }
+                .disabled(!appDelegate.model.canTrustSelectedDevice)
+            }
         }
 
         Settings {

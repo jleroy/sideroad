@@ -23,13 +23,13 @@ binary).
   [LiveContainer](https://github.com/LiveContainer/LiveContainer) properly, and
   generate the P12 they need.
 - Refresh installed apps automatically before they expire (beta).
-- Automatically install pairing files when needed. Supported apps:
+- Install pairing files in one click (iOS 17.4+). Supported apps:
   - [SideStore](https://github.com/SideStore/SideStore)
   - [LiveContainer + SideStore](https://github.com/LiveContainer/LiveContainer)
   - [Feather](https://github.com/khcrysalis/Feather)
   - [Ksign](https://github.com/Nyasami/Ksign)
   - [StikDebug](https://github.com/StephenDev0/StikDebug)
-  - [ByeTunes](https://github.com/EduAlexxis/ByeTunes)
+  - [ByeTunes](https://github.com/EduAlexxis/ByeTunes) (iOS 26.4+)
 - A `sideroad` command line interface (CLI).
 
 

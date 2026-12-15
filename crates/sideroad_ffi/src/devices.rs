@@ -18,6 +18,19 @@ pub const THIS_MAC_ID: u32 = u32::MAX;
 /// Devices currently connected, by identifier.
 static DEVICES: LazyLock<Mutex<HashMap<u32, Device>>> = LazyLock::new(Default::default);
 
+/// iOS versions of the connected devices, by identifier.
+static OS_VERSIONS: LazyLock<Mutex<HashMap<u32, String>>> = LazyLock::new(Default::default);
+
+/// Returns the iOS version of the connected device as (major, minor), if
+/// known.
+pub(crate) fn os_version(id: u32) -> Option<(u32, u32)> {
+    let versions = OS_VERSIONS.lock().unwrap();
+    let mut parts = versions.get(&id)?.split('.').map(|p| p.parse::<u32>().ok());
+    let major = parts.next()??;
+    let minor = parts.next().flatten().unwrap_or(0);
+    Some((major, minor))
+}
+
 /// Returns the connected device with this identifier.
 pub(crate) fn device(id: u32) -> Result<Device> {
     DEVICES
@@ -154,6 +167,7 @@ async fn watch_devices(observer: Arc<dyn DeviceObserver>) {
             }
             Ok(UsbmuxdListenEvent::Disconnected(id)) => {
                 DEVICES.lock().unwrap().remove(&id);
+                OS_VERSIONS.lock().unwrap().remove(&id);
                 observer.device_disconnected(id);
             }
             Err(e) => log::warn!("usbmuxd event error: {e}"),
@@ -197,6 +211,10 @@ async fn add_device(usbmuxd_device: UsbmuxdDevice, observer: &dyn DeviceObserver
         os_version,
     };
 
+    OS_VERSIONS
+        .lock()
+        .unwrap()
+        .insert(device.device_id, info.os_version.clone());
     DEVICES.lock().unwrap().insert(device.device_id, device);
     observer.device_connected(info);
 }

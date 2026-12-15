@@ -134,21 +134,33 @@ private struct TwoFactorForm: View {
 }
 
 /// Title and explanation at the top of a sheet.
-struct SheetHeader: View {
+struct SheetHeader<Accessory: View>: View {
     let title: LocalizedStringKey
     let message: LocalizedStringKey
+    /// Shown in front of the title, such as a refresh button.
+    @ViewBuilder let accessory: Accessory
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(.primary)
+            HStack {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                Spacer()
+                accessory
+            }
             Text(message)
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.bottom, 8)
+    }
+}
+
+extension SheetHeader where Accessory == EmptyView {
+    init(title: LocalizedStringKey, message: LocalizedStringKey) {
+        self.init(title: title, message: message) { EmptyView() }
     }
 }
 

@@ -23,6 +23,11 @@ final class AppModel {
 
     var presentedError: PresentedError?
 
+    /// Whether the pairing file sheet of the selected device is shown.
+    var isPairingPresented = false
+    /// Device being paired with this Mac again.
+    var deviceToTrust: DeviceInfo?
+
     private var isMonitoringDevices = false
 
     var selectedDevice: DeviceInfo? {
@@ -76,6 +81,26 @@ final class AppModel {
             let remaining = devices.filter { $0.id != id }
             connections[udid] = remaining.isEmpty ? nil : remaining
         }
+    }
+
+    // MARK: Pairing
+
+    var canShowPairing: Bool {
+        !isWorking && selectedDevice?.supportsPairingFiles == true
+    }
+
+    var canTrustSelectedDevice: Bool {
+        !isWorking && selectedDevice?.canTrustThisMac == true
+    }
+
+    func showPairing() {
+        guard canShowPairing else { return }
+        isPairingPresented = true
+    }
+
+    func trustSelectedDevice() {
+        guard canTrustSelectedDevice else { return }
+        deviceToTrust = selectedDevice
     }
 
     // MARK: Packages

@@ -17,6 +17,18 @@ struct DeviceSidebar: View {
                 ForEach(model.connectedDevices, id: \.udid) { device in
                     DeviceRow(device: device)
                         .tag(device.udid)
+                        .contextMenu {
+                            Button("Pairing File…") {
+                                model.selectedDeviceID = device.udid
+                                model.showPairing()
+                            }
+                            .disabled(model.isWorking || !device.supportsPairingFiles)
+                            Button("Trust This Mac…") {
+                                model.selectedDeviceID = device.udid
+                                model.trustSelectedDevice()
+                            }
+                            .disabled(model.isWorking || !device.canTrustThisMac)
+                        }
                 }
                 if model.connectedDevices.isEmpty {
                     Text("No Devices Connected")

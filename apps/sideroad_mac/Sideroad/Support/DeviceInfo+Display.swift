@@ -46,6 +46,21 @@ extension DeviceInfo {
         isConnectedOverNetwork ? 1 : 0
     }
 
+    /// Whether pairing files can be installed in its apps: remote pairing
+    /// needs iOS 17.4 or later.
+    var supportsPairingFiles: Bool {
+        guard kind != .mac else { return false }
+        let parts = osVersion.split(separator: ".").compactMap { Int($0) }
+        guard let major = parts.first else { return false }
+        return (major, parts.dropFirst().first ?? 0) >= (17, 4)
+    }
+
+    /// Whether it can be paired with this Mac again: iOS asks to trust the
+    /// computer only over USB.
+    var canTrustThisMac: Bool {
+        kind != .mac && connection == .usb
+    }
+
     private var systemName: String? {
         switch kind {
         case .mac:

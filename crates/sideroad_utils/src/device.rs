@@ -8,6 +8,7 @@ use idevice::misagent::MisagentClient;
 use idevice::provider::UsbmuxdProvider;
 use idevice::remote_pairing::{RemotePairingClient, RpPairingFile};
 use idevice::rsd::RsdHandshake;
+use idevice::springboardservices::SpringBoardServicesClient;
 use idevice::usbmuxd::{Connection, UsbmuxdAddr, UsbmuxdDevice};
 use idevice::utils::installation;
 use idevice::{IdeviceService, RemoteXpcClient};
@@ -102,6 +103,27 @@ impl Device {
         }
 
         Ok(found_apps)
+    }
+
+    /// PNG icons of installed apps, in the order of the bundle identifiers;
+    /// `None` for an app whose icon could not be read.
+    pub async fn app_icons(&self, bundle_ids: &[String]) -> Result<Vec<Option<Vec<u8>>>, Error> {
+        let device = match &self.usbmuxd_device {
+            Some(dev) => dev,
+            None => return Err(Error::Other("Device is not connected via USB".to_string())),
+        };
+
+        let provider = device.to_provider(
+            UsbmuxdAddr::from_env_var().unwrap_or_default(),
+            CONNECTION_LABEL,
+        );
+
+        let mut sbs = SpringBoardServicesClient::connect(&provider).await?;
+        let mut icons = Vec::with_capacity(bundle_ids.len());
+        for bundle_id in bundle_ids {
+            icons.push(sbs.get_icon_pngdata(bundle_id.clone()).await.ok());
+        }
+        Ok(icons)
     }
 
     pub async fn is_app_installed(&self, bundle_id: &str) -> Result<bool, Error> {

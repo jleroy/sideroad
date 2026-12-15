@@ -254,17 +254,6 @@ async fn install(
                         }
                     })
                     .await?;
-
-                if options.app.supports_pairing_file() {
-                    if let (Some(identifier), Some(path)) = (
-                        options.custom_identifier.as_ref(),
-                        options.app.pairing_file_path(),
-                    ) {
-                        if let Err(e) = device.install_pairing_record(identifier, path).await {
-                            log::warn!("Cannot install the pairing file: {e}");
-                        }
-                    }
-                }
             }
         }
         SignerInstallMode::Export => {
