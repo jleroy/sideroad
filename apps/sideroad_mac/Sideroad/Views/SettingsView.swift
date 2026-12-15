@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Settings window: Apple Accounts, and advanced settings.
@@ -223,6 +224,13 @@ private struct AppIDsSection: View {
             if let appIDs = model.appIDs[key] {
                 ForEach(appIDs, id: \.id) { appID in
                     LabeledContent {
+                        Button("Copy Bundle Identifier", systemImage: "document.on.document") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(appID.identifier, forType: .string)
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Copy the bundle identifier")
                         Button("Delete…", systemImage: "trash") {
                             appIDToDelete = appID
                         }
