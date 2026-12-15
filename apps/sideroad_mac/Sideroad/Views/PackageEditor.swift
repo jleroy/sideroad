@@ -198,7 +198,7 @@ private struct SigningForm: View {
                     Text("Ad Hoc").tag(SigningMode.adHoc)
                     Text("Don’t Sign").tag(SigningMode.unmodified)
                 } label: {
-                    Text("Signing mode")
+                    Text("Method")
                     Text(session.options.mode.explanation)
                 }
                 if session.options.mode == .appleAccount {
@@ -213,6 +213,7 @@ private struct SigningForm: View {
                     if !session.options.registerAppExtensions {
                         FileRow(
                             "Entitlements",
+                            description: "Use your own entitlements instead of those of the app. Signing fails if your team doesn’t allow one of them.",
                             path: session.options.entitlementsPath,
                             choose: { choose(.entitlements) },
                             clear: { session.clearEntitlements() }
@@ -318,9 +319,9 @@ private struct SigningForm: View {
     /// app then uses.
     private func extensionsExplanation(count: Int) -> String {
         if count == 1 {
-            return String(localized: "Register the app extension with your Apple Account, so that it works. The app then uses 2 App IDs instead of 1.")
+            return String(localized: "This app has an extension, such as a widget or a share extension. Registering it lets it work, but uses 2 App IDs instead of 1.")
         }
-        return String(localized: "Register the \(count) app extensions with your Apple Account, so that they work. The app then uses \(count + 1) App IDs instead of 1.")
+        return String(localized: "This app has \(count) extensions, such as widgets or share extensions. Registering them lets them work, but uses \(count + 1) App IDs instead of 1.")
     }
 
     private func choose(_ target: ImportTarget) {
@@ -348,24 +349,27 @@ private enum ImportTarget {
 /// An optional file, with buttons to choose and clear it.
 private struct FileRow: View {
     let title: LocalizedStringKey
+    let description: LocalizedStringKey?
     let path: String?
     let choose: () -> Void
     let clear: () -> Void
 
     init(
         _ title: LocalizedStringKey,
+        description: LocalizedStringKey? = nil,
         path: String?,
         choose: @escaping () -> Void,
         clear: @escaping () -> Void
     ) {
         self.title = title
+        self.description = description
         self.path = path
         self.choose = choose
         self.clear = clear
     }
 
     var body: some View {
-        LabeledContent(title) {
+        LabeledContent {
             HStack {
                 if let path {
                     Text(URL(filePath: path).lastPathComponent)
@@ -381,6 +385,11 @@ private struct FileRow: View {
                         .foregroundStyle(.secondary)
                 }
                 Button("Choose…", action: choose)
+            }
+        } label: {
+            Text(title)
+            if let description {
+                Text(description)
             }
         }
     }
