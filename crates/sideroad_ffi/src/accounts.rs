@@ -6,6 +6,7 @@ use sideroad_core::developer::DeveloperSession;
 use sideroad_core::{AnisetteConfiguration, CertificateIdentity};
 use sideroad_store::{AccountStore, GsaAccount, GsaTeam, Settings, get_data_path};
 
+use crate::devices::DeviceKind;
 use crate::error::{Result, SideroadError};
 use crate::runtime;
 
@@ -271,6 +272,46 @@ pub async fn app_ids(email: String, team_id: String) -> Result<Vec<AppIdInfo>> {
             _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
         });
         Ok(app_ids)
+    })
+    .await
+}
+
+/// A device registered by a team, on which its apps can be installed.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct RegisteredDevice {
+    pub name: String,
+    pub udid: String,
+    pub kind: DeviceKind,
+    /// When Apple removes the device, if it gives a date.
+    pub expiration_date: Option<std::time::SystemTime>,
+}
+
+/// Returns the devices registered by the team, by name.
+#[uniffi::export]
+pub async fn registered_devices(email: String, team_id: String) -> Result<Vec<RegisteredDevice>> {
+    let account = gsa_account(&email)?;
+    runtime::spawn(async move {
+        let session = open_session(&account).await?;
+        let mut devices: Vec<_> = session
+            .qh_list_devices(&team_id)
+            .await?
+            .devices
+            .into_iter()
+            .map(|d| {
+                let kind = DeviceKind::from_registered_class(&d.device_class);
+                if kind == DeviceKind::Unknown {
+                    log::warn!("Unknown device class: {}", d.device_class);
+                }
+                RegisteredDevice {
+                    name: d.name,
+                    udid: d.device_number,
+                    kind,
+                    expiration_date: d.expiration_date.map(Into::into),
+                }
+            })
+            .collect();
+        devices.sort_by_key(|d| d.name.to_lowercase());
+        Ok(devices)
     })
     .await
 }

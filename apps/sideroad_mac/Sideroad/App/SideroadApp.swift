@@ -37,6 +37,7 @@ struct SideroadApp: App {
 
         Settings {
             SettingsView()
+                .environment(appDelegate.model)
                 .environment(appDelegate.accounts)
         }
     }

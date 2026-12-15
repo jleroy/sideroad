@@ -56,8 +56,7 @@ struct PackageEditor: View {
                 Button("OK") {}
                     .keyboardShortcut(.defaultAction)
                 Button("Show App IDs…") {
-                    // The settings show the account used for signing.
-                    accounts.selectedEmail = accounts.signingAccount?.email
+                    accounts.showSigningAppIDs()
                     openSettings()
                 }
             } else {

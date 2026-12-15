@@ -67,6 +67,21 @@ impl DeviceKind {
         }
     }
 
+    /// Kind of a device registered on the Apple Developer website, whose
+    /// class is such as "iphone" or "ipad".
+    pub(crate) fn from_registered_class(class: &str) -> Self {
+        match class.to_ascii_lowercase().as_str() {
+            "iphone" => Self::IPhone,
+            "ipad" => Self::IPad,
+            "ipod" => Self::IPod,
+            "tvos" | "appletv" => Self::AppleTv,
+            "watch" => Self::AppleWatch,
+            "mac" => Self::Mac,
+            "visionpro" | "realitydevice" => Self::VisionPro,
+            _ => Self::Unknown,
+        }
+    }
+
     /// Guesses the kind from a product type such as "iPhone13,2", for devices
     /// that don't report their class.
     fn from_product_type(product_type: &str) -> Self {

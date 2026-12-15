@@ -107,20 +107,49 @@ final class AccountsModel {
         }
     }
 
-    // MARK: App IDs
+    // MARK: App IDs and devices
 
-    /// App IDs of each team, by `appIDsKey`; `nil` until loaded.
+    /// List of a team shown in a sheet of the settings.
+    struct TeamList: Identifiable {
+        enum Kind {
+            case appIDs, devices
+        }
+
+        let kind: Kind
+        let team: TeamInfo
+        let account: AccountInfo
+
+        var id: String {
+            "\(kind)/\(account.email)/\(team.id)"
+        }
+    }
+
+    /// Sheet shown in the settings, which then presents the errors itself.
+    var presentedTeamList: TeamList?
+
+    /// Shows the App IDs of the team used for signing in the settings.
+    func showSigningAppIDs() {
+        guard let account = signingAccount else { return }
+        selectedEmail = account.email
+        let teamID = teamID(of: account)
+        if let team = account.teams.first(where: { $0.id == teamID }) {
+            presentedTeamList = TeamList(kind: .appIDs, team: team, account: account)
+        }
+    }
+
+    /// App IDs of each team, by `teamKey`; `nil` until loaded.
     private(set) var appIDs: [String: [AppIdInfo]] = [:]
     private(set) var loadingAppIDs: Set<String> = []
 
-    func appIDsKey(_ team: TeamInfo, of account: AccountInfo) -> String {
+    /// Key of a team in `appIDs` and `devices`.
+    func teamKey(_ team: TeamInfo, of account: AccountInfo) -> String {
         "\(account.email)/\(team.id)"
     }
 
     /// Asks Apple for the App IDs of the team, unless they are loaded and
     /// `reload` is false.
     func loadAppIDs(of team: TeamInfo, account: AccountInfo, reload: Bool = false) async {
-        let key = appIDsKey(team, of: account)
+        let key = teamKey(team, of: account)
         guard reload || appIDs[key] == nil, !loadingAppIDs.contains(key) else { return }
         loadingAppIDs.insert(key)
         defer { loadingAppIDs.remove(key) }
@@ -135,7 +164,7 @@ final class AccountsModel {
     }
 
     func deleteAppID(_ appID: AppIdInfo, of team: TeamInfo, account: AccountInfo) async {
-        let key = appIDsKey(team, of: account)
+        let key = teamKey(team, of: account)
         loadingAppIDs.insert(key)
         do {
             try await Sideroad.deleteAppId(email: account.email, teamId: team.id, appId: appID.id)
@@ -147,6 +176,29 @@ final class AccountsModel {
         }
         loadingAppIDs.remove(key)
         await loadAppIDs(of: team, account: account, reload: true)
+    }
+
+    // MARK: Devices
+
+    /// Devices registered by each team, by `teamKey`; `nil` until loaded.
+    private(set) var devices: [String: [RegisteredDevice]] = [:]
+    private(set) var loadingDevices: Set<String> = []
+
+    /// Asks Apple for the devices registered by the team, unless they are
+    /// loaded and `reload` is false.
+    func loadDevices(of team: TeamInfo, account: AccountInfo, reload: Bool = false) async {
+        let key = teamKey(team, of: account)
+        guard reload || devices[key] == nil, !loadingDevices.contains(key) else { return }
+        loadingDevices.insert(key)
+        defer { loadingDevices.remove(key) }
+        do {
+            devices[key] = try await registeredDevices(email: account.email, teamId: team.id)
+        } catch {
+            presentedError = PresentedError(
+                title: String(localized: "The devices of “\(team.name)” could not be loaded."),
+                error: error
+            )
+        }
     }
 
     // MARK: Certificate

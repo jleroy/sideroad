@@ -14,16 +14,7 @@ extension DeviceInfo {
 
     /// SF Symbol of the device.
     var symbolName: String {
-        switch kind {
-        case .mac: "laptopcomputer"
-        case .iPhone: "iphone"
-        case .iPad: "ipad"
-        case .iPod: "ipodtouch"
-        case .appleTv: "appletv"
-        case .appleWatch: "applewatch"
-        case .visionPro: "visionpro"
-        case .unknown: "questionmark.square.dashed"
-        }
+        kind.symbolName
     }
 
     /// Model and system, such as "iPhone 12 mini · iOS 26.1".
@@ -104,4 +95,20 @@ extension DeviceInfo {
         guard sysctlbyname("hw.model", &model, &size, nil, 0) == 0 else { return "" }
         return String(decoding: model.prefix { $0 != 0 }, as: UTF8.self)
     }()
+}
+
+extension DeviceKind {
+    /// SF Symbol of this kind of device.
+    var symbolName: String {
+        switch self {
+        case .mac: "laptopcomputer"
+        case .iPhone: "iphone"
+        case .iPad: "ipad"
+        case .iPod: "ipodtouch"
+        case .appleTv: "appletv"
+        case .appleWatch: "applewatch"
+        case .visionPro: "visionpro"
+        case .unknown: "questionmark.square.dashed"
+        }
+    }
 }

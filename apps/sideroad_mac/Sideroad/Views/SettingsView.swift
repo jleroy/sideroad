@@ -22,13 +22,17 @@ struct SettingsView: View {
         .onChange(of: accounts.isSigningIn, initial: true) {
             if accounts.isSigningIn { tab = .accounts }
         }
+        // "Show App IDs…" in the main window.
+        .onChange(of: accounts.presentedTeamList?.id, initial: true) {
+            if accounts.presentedTeamList != nil { tab = .accounts }
+        }
         .sheet(isPresented: $accounts.isSigningIn) {
             SignInSheet(accounts: accounts)
         }
         .alert(
             accounts.presentedError?.title ?? "",
             isPresented: Binding(
-                get: { accounts.presentedError != nil },
+                get: { accounts.presentedError != nil && accounts.presentedTeamList == nil },
                 set: { if !$0 { accounts.presentedError = nil } }
             ),
             presenting: accounts.presentedError
@@ -163,174 +167,76 @@ private struct AccountRow: View {
 }
 
 private struct AccountDetail: View {
-    let model: AccountsModel
+    @Bindable var model: AccountsModel
     let account: AccountInfo
+    /// Team shown, which doesn't change the team used for signing.
+    @State private var selectedTeamID: String?
+
+    private var selectedTeam: TeamInfo? {
+        account.teams.first { $0.id == selectedTeamID } ?? account.teams.first
+    }
 
     var body: some View {
         Form {
             Section {
-                ForEach(account.teams, id: \.id) { team in
+                if let team = selectedTeam {
+                    Picker("Team", selection: $selectedTeamID) {
+                        ForEach(account.teams, id: \.id) { team in
+                            Text("\(team.name) (\(team.id))")
+                                .tag(String?.some(team.id))
+                        }
+                    }
                     LabeledContent {
-                        Button("Export Certificate…") {
+                        Button("Details…") {
+                            model.presentedTeamList = .init(kind: .appIDs, team: team, account: account)
+                        }
+                    } label: {
+                        Text("App IDs")
+                        Text("Identifiers registered for the apps signed with this team.")
+                    }
+                    LabeledContent {
+                        Button("Details…") {
+                            model.presentedTeamList = .init(kind: .devices, team: team, account: account)
+                        }
+                    } label: {
+                        Text("Devices")
+                        Text("Devices on which the apps signed with this team can be installed.")
+                    }
+                    LabeledContent {
+                        Button("Export…") {
                             model.exportCertificate(of: team, account: account)
                         }
                         .disabled(model.exportingTeamID != nil)
                     } label: {
-                        Text(team.name)
-                        Text("ID: \(team.id)")
+                        Text("Certificate")
+                        Text("Export the development certificate as a .p12 file without password, for apps like SideStore or Feather.")
                     }
-                }
-                if account.teams.isEmpty {
+                } else {
                     Text("No Teams")
                         .foregroundStyle(.secondary)
                 }
             } header: {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("Teams")
-                        Spacer()
-                        RefreshButton("Refresh Teams", isLoading: model.refreshingTeams.contains(account.email)) {
-                            await model.refreshTeams(of: account)
-                        }
+                HStack {
+                    Text("Teams")
+                    Spacer()
+                    RefreshButton("Refresh Teams", isLoading: model.refreshingTeams.contains(account.email)) {
+                        await model.refreshTeams(of: account)
                     }
-                    Text("Export the development certificate of a team as a .p12 file without password, for apps like SideStore or Feather.")
-                        .font(.callout)
-                        .fontWeight(.regular)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
-            }
-
-            ForEach(account.teams, id: \.id) { team in
-                AppIDsSection(model: model, account: account, team: team)
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
-    }
-}
-
-/// App IDs registered by a team, which free accounts can only register 10
-/// of every 7 days.
-private struct AppIDsSection: View {
-    let model: AccountsModel
-    let account: AccountInfo
-    let team: TeamInfo
-    @State private var appIDToDelete: AppIdInfo?
-
-    var body: some View {
-        let key = model.appIDsKey(team, of: account)
-        Section {
-            if let appIDs = model.appIDs[key] {
-                ForEach(appIDs, id: \.id) { appID in
-                    LabeledContent {
-                        Button("Copy Bundle Identifier", systemImage: "document.on.document") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(appID.identifier, forType: .string)
-                        }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .help("Copy the bundle identifier")
-                        Button("Delete…", systemImage: "trash") {
-                            appIDToDelete = appID
-                        }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                        .help("Delete this App ID")
-                        .disabled(model.loadingAppIDs.contains(key))
-                    } label: {
-                        Text(appID.name)
-                        Text(details(of: appID))
-                    }
-                }
-                if appIDs.isEmpty {
-                    Text("No App IDs")
-                        .foregroundStyle(.secondary)
-                }
+        .onChange(of: account.email, initial: true) {
+            selectedTeamID = model.teamID(of: account)
+        }
+        .sheet(item: $model.presentedTeamList) { list in
+            switch list.kind {
+            case .appIDs:
+                AppIDsSheet(model: model, account: list.account, team: list.team)
+            case .devices:
+                DevicesSheet(model: model, account: list.account, team: list.team)
             }
-        } header: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(account.teams.count > 1 ? "App IDs of \(team.name)" : "App IDs")
-                    if team.isFree {
-                        InfoButton("Free Apple Accounts can register up to 10 App IDs every 7 days. Deleting an App ID doesn’t free up space: it still counts until it expires, 7 days after it was registered.")
-                    }
-                    Spacer()
-                    RefreshButton("Refresh App IDs", isLoading: model.loadingAppIDs.contains(key)) {
-                        await model.loadAppIDs(of: team, account: account, reload: true)
-                    }
-                }
-                if let summary = summary(of: model.appIDs[key]) {
-                    summary
-                        .font(.callout)
-                        .fontWeight(.regular)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .task(id: key) {
-            await model.loadAppIDs(of: team, account: account)
-        }
-        .confirmationDialog(
-            "Delete the App ID “\(appIDToDelete?.name ?? "")”?",
-            isPresented: Binding(
-                get: { appIDToDelete != nil },
-                set: { if !$0 { appIDToDelete = nil } }
-            ),
-            presenting: appIDToDelete
-        ) { appID in
-            Button("Delete", role: .destructive) {
-                Task { await model.deleteAppID(appID, of: team, account: account) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("The app installed with this App ID may stop opening. Installing it again registers a new App ID.")
-        }
-    }
-
-    /// Number of App IDs, and when the next one expires.
-    private func summary(of appIDs: [AppIdInfo]?) -> Text? {
-        guard let appIDs, !appIDs.isEmpty else { return nil }
-        let count = appIDs.count
-        guard let next = appIDs.compactMap(\.expirationDate).min() else {
-            return Text("^[\(count) App ID](inflect: true) registered.")
-        }
-        let date = next.formatted(date: .abbreviated, time: .shortened)
-        return Text("^[\(count) App ID](inflect: true) registered. The next one expires on \(date).")
-    }
-
-    private func details(of appID: AppIdInfo) -> String {
-        guard let expiration = appID.expirationDate else { return appID.identifier }
-        let date = expiration.formatted(date: .abbreviated, time: .shortened)
-        // On its own line, so that a long identifier never splits it.
-        return appID.identifier + "\n" + String(localized: "Expires \(date)")
-    }
-}
-
-/// Icon button that shows an explanation in a popover.
-private struct InfoButton: View {
-    let message: LocalizedStringKey
-    @State private var isPresented = false
-
-    init(_ message: LocalizedStringKey) {
-        self.message = message
-    }
-
-    var body: some View {
-        Button("More Information", systemImage: "info.circle") {
-            isPresented.toggle()
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .foregroundStyle(.secondary)
-        .help("More Information")
-        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            Text(message)
-                .font(.callout)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(width: 280, alignment: .leading)
-                .padding()
         }
     }
 }
