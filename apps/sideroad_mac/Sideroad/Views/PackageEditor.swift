@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct PackageEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openSettings) private var openSettings
+    @Environment(AccountsModel.self) private var accounts
     @Bindable var session: SigningSession
 
     var body: some View {
@@ -51,6 +52,14 @@ struct PackageEditor: View {
                     openSettings()
                 }
                 Button("Cancel", role: .cancel) {}
+            } else if error.showsAppIDs {
+                Button("OK") {}
+                    .keyboardShortcut(.defaultAction)
+                Button("Show App IDs…") {
+                    // The settings show the account used for signing.
+                    accounts.selectedEmail = accounts.signingAccount?.email
+                    openSettings()
+                }
             } else {
                 Button("OK") {}
             }

@@ -13,6 +13,17 @@ pub enum SideroadError {
     /// No account matches the given email address.
     #[error("The account was not found.")]
     AccountNotFound,
+    /// The free account registered its maximum of 10 App IDs in the last 7
+    /// days (Apple's error 9120).
+    #[error("The team has registered the maximum of 10 App IDs in the last 7 days.")]
+    AppIdLimitReached {
+        /// Team that registered the App IDs, if known: empty otherwise.
+        team_id: String,
+        /// Name of the team, if known.
+        team_name: Option<String>,
+        /// When the next App ID expires, freeing up a place, if known.
+        next_expiration: Option<std::time::SystemTime>,
+    },
     /// Any other failure.
     #[error("{message}")]
     Failed { message: String },
@@ -28,13 +39,25 @@ impl SideroadError {
 
 impl From<sideroad_utils::Error> for SideroadError {
     fn from(error: sideroad_utils::Error) -> Self {
-        Self::failed(error)
+        match error {
+            sideroad_utils::Error::Core(error) => error.into(),
+            error => Self::failed(error),
+        }
     }
 }
 
 impl From<sideroad_core::Error> for SideroadError {
     fn from(error: sideroad_core::Error) -> Self {
-        Self::failed(error)
+        match error {
+            sideroad_core::Error::DeveloperApi {
+                result_code: 9120, ..
+            } => Self::AppIdLimitReached {
+                team_id: String::new(),
+                team_name: None,
+                next_expiration: None,
+            },
+            error => Self::failed(error),
+        }
     }
 }
 

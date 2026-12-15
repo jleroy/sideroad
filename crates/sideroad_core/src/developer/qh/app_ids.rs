@@ -1,4 +1,4 @@
-use plist::{Dictionary, Integer, Value};
+use plist::{Date, Dictionary, Integer, Value};
 use serde::Deserialize;
 
 use crate::Error;
@@ -131,7 +131,7 @@ pub struct AppIDResponse {
 #[serde(rename_all = "camelCase")]
 pub struct AppID {
     pub app_id_id: String,
-    name: String,
+    pub name: String,
     app_id_platform: String,
     prefix: String,
     pub identifier: String,
@@ -144,6 +144,8 @@ pub struct AppID {
     associated_application_groups_count: Option<Integer>,
     associated_cloud_containers_count: Option<Integer>,
     associated_identifiers_count: Option<Integer>,
+    /// When the App ID is removed, for free accounts.
+    pub expiration_date: Option<Date>,
 }
 
 #[allow(dead_code)]

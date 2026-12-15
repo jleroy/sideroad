@@ -107,6 +107,48 @@ final class AccountsModel {
         }
     }
 
+    // MARK: App IDs
+
+    /// App IDs of each team, by `appIDsKey`; `nil` until loaded.
+    private(set) var appIDs: [String: [AppIdInfo]] = [:]
+    private(set) var loadingAppIDs: Set<String> = []
+
+    func appIDsKey(_ team: TeamInfo, of account: AccountInfo) -> String {
+        "\(account.email)/\(team.id)"
+    }
+
+    /// Asks Apple for the App IDs of the team, unless they are loaded and
+    /// `reload` is false.
+    func loadAppIDs(of team: TeamInfo, account: AccountInfo, reload: Bool = false) async {
+        let key = appIDsKey(team, of: account)
+        guard reload || appIDs[key] == nil, !loadingAppIDs.contains(key) else { return }
+        loadingAppIDs.insert(key)
+        defer { loadingAppIDs.remove(key) }
+        do {
+            appIDs[key] = try await Sideroad.appIds(email: account.email, teamId: team.id)
+        } catch {
+            presentedError = PresentedError(
+                title: String(localized: "The App IDs of “\(team.name)” could not be loaded."),
+                error: error
+            )
+        }
+    }
+
+    func deleteAppID(_ appID: AppIdInfo, of team: TeamInfo, account: AccountInfo) async {
+        let key = appIDsKey(team, of: account)
+        loadingAppIDs.insert(key)
+        do {
+            try await Sideroad.deleteAppId(email: account.email, teamId: team.id, appId: appID.id)
+        } catch {
+            presentedError = PresentedError(
+                title: String(localized: "The App ID “\(appID.name)” could not be deleted."),
+                error: error
+            )
+        }
+        loadingAppIDs.remove(key)
+        await loadAppIDs(of: team, account: account, reload: true)
+    }
+
     // MARK: Certificate
 
     /// Asks where to save the certificate of the team, then exports it.

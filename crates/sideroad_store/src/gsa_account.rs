@@ -18,6 +18,10 @@ pub struct GsaAccount {
 pub struct GsaTeam {
     pub team_id: String,
     pub name: String,
+    /// Whether it is the free team of a free account; `None` for teams saved
+    /// before this was.
+    #[serde(default)]
+    pub is_free: Option<bool>,
 }
 
 impl From<&sideroad_core::developer::qh::teams::Team> for GsaTeam {
@@ -25,6 +29,7 @@ impl From<&sideroad_core::developer::qh::teams::Team> for GsaTeam {
         GsaTeam {
             team_id: team.team_id.clone(),
             name: team.name.clone(),
+            is_free: Some(team.is_free()),
         }
     }
 }

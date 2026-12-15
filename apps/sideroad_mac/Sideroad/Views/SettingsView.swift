@@ -188,14 +188,8 @@ private struct AccountDetail: View {
                     HStack {
                         Text("Teams")
                         Spacer()
-                        if model.refreshingTeams.contains(account.email) {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Button("Refresh") {
-                                Task { await model.refreshTeams(of: account) }
-                            }
-                            .controlSize(.small)
+                        RefreshButton("Refresh Teams", isLoading: model.refreshingTeams.contains(account.email)) {
+                            await model.refreshTeams(of: account)
                         }
                     }
                     Text("Export the development certificate of a team as a .p12 file without password, for apps like SideStore or Feather.")
@@ -205,9 +199,167 @@ private struct AccountDetail: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+
+            ForEach(account.teams, id: \.id) { team in
+                AppIDsSection(model: model, account: account, team: team)
+            }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+    }
+}
+
+/// App IDs registered by a team, which free accounts can only register 10
+/// of every 7 days.
+private struct AppIDsSection: View {
+    let model: AccountsModel
+    let account: AccountInfo
+    let team: TeamInfo
+    @State private var appIDToDelete: AppIdInfo?
+
+    var body: some View {
+        let key = model.appIDsKey(team, of: account)
+        Section {
+            if let appIDs = model.appIDs[key] {
+                ForEach(appIDs, id: \.id) { appID in
+                    LabeledContent {
+                        Button("Delete…", systemImage: "trash") {
+                            appIDToDelete = appID
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Delete this App ID")
+                        .disabled(model.loadingAppIDs.contains(key))
+                    } label: {
+                        Text(appID.name)
+                        Text(details(of: appID))
+                    }
+                }
+                if appIDs.isEmpty {
+                    Text("No App IDs")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(account.teams.count > 1 ? "App IDs of \(team.name)" : "App IDs")
+                    if team.isFree {
+                        InfoButton("Free Apple Accounts can register up to 10 App IDs every 7 days. Deleting an App ID doesn’t free up space: it still counts until it expires, 7 days after it was registered.")
+                    }
+                    Spacer()
+                    RefreshButton("Refresh App IDs", isLoading: model.loadingAppIDs.contains(key)) {
+                        await model.loadAppIDs(of: team, account: account, reload: true)
+                    }
+                }
+                if let summary = summary(of: model.appIDs[key]) {
+                    summary
+                        .font(.callout)
+                        .fontWeight(.regular)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .task(id: key) {
+            await model.loadAppIDs(of: team, account: account)
+        }
+        .confirmationDialog(
+            "Delete the App ID “\(appIDToDelete?.name ?? "")”?",
+            isPresented: Binding(
+                get: { appIDToDelete != nil },
+                set: { if !$0 { appIDToDelete = nil } }
+            ),
+            presenting: appIDToDelete
+        ) { appID in
+            Button("Delete", role: .destructive) {
+                Task { await model.deleteAppID(appID, of: team, account: account) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("The app installed with this App ID may stop opening. Installing it again registers a new App ID.")
+        }
+    }
+
+    /// Number of App IDs, and when the next one expires.
+    private func summary(of appIDs: [AppIdInfo]?) -> Text? {
+        guard let appIDs, !appIDs.isEmpty else { return nil }
+        let count = appIDs.count
+        guard let next = appIDs.compactMap(\.expirationDate).min() else {
+            return Text("^[\(count) App ID](inflect: true) registered.")
+        }
+        let date = next.formatted(date: .abbreviated, time: .shortened)
+        return Text("^[\(count) App ID](inflect: true) registered. The next one expires on \(date).")
+    }
+
+    private func details(of appID: AppIdInfo) -> String {
+        guard let expiration = appID.expirationDate else { return appID.identifier }
+        let date = expiration.formatted(date: .abbreviated, time: .shortened)
+        // On its own line, so that a long identifier never splits it.
+        return appID.identifier + "\n" + String(localized: "Expires \(date)")
+    }
+}
+
+/// Icon button that shows an explanation in a popover.
+private struct InfoButton: View {
+    let message: LocalizedStringKey
+    @State private var isPresented = false
+
+    init(_ message: LocalizedStringKey) {
+        self.message = message
+    }
+
+    var body: some View {
+        Button("More Information", systemImage: "info.circle") {
+            isPresented.toggle()
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+        .help("More Information")
+        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+            Text(message)
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: 280, alignment: .leading)
+                .padding()
+        }
+    }
+}
+
+/// Icon button in a section header, replaced by a spinner while loading.
+private struct RefreshButton: View {
+    let title: LocalizedStringKey
+    let isLoading: Bool
+    let action: () async -> Void
+
+    init(_ title: LocalizedStringKey, isLoading: Bool, action: @escaping () async -> Void) {
+        self.title = title
+        self.isLoading = isLoading
+        self.action = action
+    }
+
+    var body: some View {
+        ZStack {
+            // Keeps the size of the button while the spinner is shown.
+            button.hidden()
+            if isLoading {
+                ProgressView()
+                    .controlSize(.small)
+            } else {
+                button
+            }
+        }
+    }
+
+    private var button: some View {
+        Button(title, systemImage: "arrow.clockwise") {
+            Task { await action() }
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+        .help(title)
     }
 }
 

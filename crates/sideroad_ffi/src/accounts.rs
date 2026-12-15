@@ -157,6 +157,9 @@ impl AccountInfo {
 pub struct TeamInfo {
     pub id: String,
     pub name: String,
+    /// Whether it is the free team of a free account, limited to 10 App IDs
+    /// every 7 days. Assumed until the teams are refreshed.
+    pub is_free: bool,
 }
 
 impl From<&GsaTeam> for TeamInfo {
@@ -164,6 +167,7 @@ impl From<&GsaTeam> for TeamInfo {
         TeamInfo {
             id: team.team_id.clone(),
             name: team.name.clone(),
+            is_free: team.is_free.unwrap_or(true),
         }
     }
 }
@@ -226,6 +230,90 @@ pub async fn refresh_teams(email: String) -> Result<Vec<TeamInfo>> {
             .map_err(|_| SideroadError::AccountNotFound)
     })?;
     Ok(teams.iter().map(TeamInfo::from).collect())
+}
+
+/// An App ID registered by a team.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct AppIdInfo {
+    /// Identifier of the App ID for Apple, to delete it.
+    pub id: String,
+    pub name: String,
+    /// Bundle identifier of the app.
+    pub identifier: String,
+    /// When Apple removes the App ID, for free accounts.
+    pub expiration_date: Option<std::time::SystemTime>,
+}
+
+/// Returns the App IDs registered by the team, the next to expire first,
+/// then by name.
+#[uniffi::export]
+pub async fn app_ids(email: String, team_id: String) -> Result<Vec<AppIdInfo>> {
+    let account = gsa_account(&email)?;
+    runtime::spawn(async move {
+        let session = open_session(&account).await?;
+        let mut app_ids: Vec<_> = session
+            .qh_list_app_ids(&team_id)
+            .await?
+            .app_ids
+            .into_iter()
+            .map(|a| AppIdInfo {
+                id: a.app_id_id,
+                name: a.name,
+                identifier: a.identifier,
+                expiration_date: a.expiration_date.map(Into::into),
+            })
+            .collect();
+        // The next to expire first: it frees up a place for free accounts.
+        app_ids.sort_by(|a, b| match (a.expiration_date, b.expiration_date) {
+            (Some(a_date), Some(b_date)) if a_date != b_date => a_date.cmp(&b_date),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+        });
+        Ok(app_ids)
+    })
+    .await
+}
+
+/// The App ID limit error, with the team and when its next App ID expires.
+pub(crate) async fn app_id_limit_reached(
+    account: &GsaAccount,
+    session: &DeveloperSession,
+    team_id: &String,
+) -> SideroadError {
+    let team_name = account
+        .teams()
+        .iter()
+        .find(|t| &t.team_id == team_id)
+        .map(|t| t.name.clone());
+    let next_expiration = match session.qh_list_app_ids(team_id).await {
+        Ok(response) => response
+            .app_ids
+            .into_iter()
+            .filter_map(|a| a.expiration_date.map(std::time::SystemTime::from))
+            .min(),
+        Err(e) => {
+            log::warn!("Cannot list the App IDs: {e}");
+            None
+        }
+    };
+    SideroadError::AppIdLimitReached {
+        team_id: team_id.clone(),
+        team_name,
+        next_expiration,
+    }
+}
+
+/// Deletes an App ID of the team.
+#[uniffi::export]
+pub async fn delete_app_id(email: String, team_id: String, app_id: String) -> Result<()> {
+    let account = gsa_account(&email)?;
+    runtime::spawn(async move {
+        let session = open_session(&account).await?;
+        session.qh_delete_app_id(&team_id, &app_id).await?;
+        Ok(())
+    })
+    .await
 }
 
 /// Deletes the anisette data, so that a new identity is provisioned at the
