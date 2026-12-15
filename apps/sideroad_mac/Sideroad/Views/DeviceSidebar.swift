@@ -10,13 +10,13 @@ struct DeviceSidebar: View {
             if let mac = model.thisMac {
                 Section("This Mac") {
                     DeviceRow(device: mac)
-                        .tag(mac.id)
+                        .tag(mac.udid)
                 }
             }
             Section("Devices") {
-                ForEach(model.connectedDevices) { device in
+                ForEach(model.connectedDevices, id: \.udid) { device in
                     DeviceRow(device: device)
-                        .tag(device.id)
+                        .tag(device.udid)
                 }
                 if model.connectedDevices.isEmpty {
                     Text("No Devices Connected")

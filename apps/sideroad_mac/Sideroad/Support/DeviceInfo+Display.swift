@@ -40,6 +40,12 @@ extension DeviceInfo {
         connection == .network
     }
 
+    /// Order in which the connections of a device are used: USB is faster
+    /// and more reliable than Wi‑Fi.
+    var connectionPriority: Int {
+        isConnectedOverNetwork ? 1 : 0
+    }
+
     private var systemName: String? {
         switch kind {
         case .mac:

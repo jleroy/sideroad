@@ -6,9 +6,14 @@ import Observation
 @MainActor
 @Observable
 final class AppModel {
-    /// Connected devices by name, and this Mac.
+    /// Connected devices by name, and this Mac: one per UDID, through its
+    /// preferred connection.
     private(set) var devices: [DeviceInfo] = []
-    var selectedDeviceID: DeviceInfo.ID?
+    /// UDID of the selected device, kept when its connection changes.
+    var selectedDeviceID: String?
+    /// Connections of each device by UDID: a device can be connected over
+    /// USB and over Wi‑Fi at the same time.
+    private var connections: [String: [DeviceInfo]] = [:]
 
     /// App opened for signing, shown in place of the drop zone.
     private(set) var session: SigningSession?
@@ -21,7 +26,7 @@ final class AppModel {
     private var isMonitoringDevices = false
 
     var selectedDevice: DeviceInfo? {
-        devices.first { $0.id == selectedDeviceID }
+        devices.first { $0.udid == selectedDeviceID }
     }
 
     var thisMac: DeviceInfo? {
@@ -52,17 +57,24 @@ final class AppModel {
     private func handle(_ event: DeviceEvent) {
         switch event {
         case .connected(let device):
-            devices.removeAll { $0.id == device.id }
-            devices.append(device)
-            devices.sort { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
-            if selectedDevice == nil {
-                selectedDeviceID = (thisMac ?? connectedDevices.first)?.id
-            }
+            removeConnection(device.id)
+            connections[device.udid, default: []].append(device)
         case .disconnected(let id):
-            devices.removeAll { $0.id == id }
-            if selectedDeviceID == id {
-                selectedDeviceID = (thisMac ?? connectedDevices.first)?.id
-            }
+            removeConnection(id)
+        }
+
+        devices = connections.values
+            .compactMap { $0.min { $0.connectionPriority < $1.connectionPriority } }
+            .sorted { $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending }
+        if selectedDevice == nil {
+            selectedDeviceID = (thisMac ?? connectedDevices.first)?.udid
+        }
+    }
+
+    private func removeConnection(_ id: UInt32) {
+        for (udid, devices) in connections {
+            let remaining = devices.filter { $0.id != id }
+            connections[udid] = remaining.isEmpty ? nil : remaining
         }
     }
 
@@ -109,7 +121,7 @@ extension AppModel {
             DeviceInfo(id: 2, udid: "2", name: "iPad", kind: .iPad, connection: .network, modelIdentifier: "iPad13,4", osVersion: "26.0"),
             DeviceInfo(id: UInt32.max, udid: "3", name: "This Mac", kind: .mac, connection: .local, modelIdentifier: "", osVersion: ""),
         ]
-        model.selectedDeviceID = 1
+        model.selectedDeviceID = "1"
         return model
     }
 }
