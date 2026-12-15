@@ -50,6 +50,9 @@ pub struct PackageInfo {
     pub version: String,
     /// App icon as PNG data, if the package has one.
     pub icon_png: Option<Vec<u8>>,
+    /// Number of app extensions and embedded apps, which each need an App ID
+    /// when they are registered.
+    pub extension_count: u32,
 }
 
 #[uniffi::export]
@@ -61,6 +64,7 @@ impl AppPackage {
             bundle_identifier: package.get_bundle_identifier().unwrap_or_default(),
             version: package.get_version().unwrap_or_default(),
             icon_png: package.app_icon_data.clone(),
+            extension_count: package.extension_count().try_into().unwrap_or(u32::MAX),
         })
     }
 
@@ -80,6 +84,9 @@ pub async fn open_package(path: String) -> Result<Arc<AppPackage>> {
 
         let mut defaults = SignerOptions::default();
         package.load_into_signer_options(&mut defaults);
+        // Each app extension uses an App ID, and free accounts can only
+        // register 10 of them every 7 days.
+        defaults.embedding.single_profile = true;
 
         Ok(Arc::new(AppPackage {
             package: Mutex::new(Some(package)),
@@ -119,7 +126,7 @@ pub struct SigningOptions {
     pub version: Option<String>,
     /// Path to a new icon image.
     pub icon_path: Option<String>,
-    /// Path to an entitlements plist (only with `only_register_main_bundle`).
+    /// Path to an entitlements plist (only without `register_app_extensions`).
     pub entitlements_path: Option<String>,
     /// Paths to the tweaks to inject (`.deb`, `.dylib`, `.framework`,
     /// `.bundle`, `.appex`).
@@ -128,8 +135,8 @@ pub struct SigningOptions {
     pub force_game_mode: bool,
     pub force_pro_motion: bool,
     pub force_liquid_glass: bool,
-    /// Registers only the main app, not its extensions.
-    pub only_register_main_bundle: bool,
+    /// Registers the app extensions and embedded apps, not only the main app.
+    pub register_app_extensions: bool,
     pub mode: SigningMode,
     pub action: PackageAction,
 }
@@ -152,7 +159,7 @@ impl From<&SignerOptions> for SigningOptions {
             force_game_mode: options.features.support_game_mode,
             force_pro_motion: options.features.support_pro_motion,
             force_liquid_glass: options.features.support_liquid_glass,
-            only_register_main_bundle: options.embedding.single_profile,
+            register_app_extensions: !options.embedding.single_profile,
             mode: match options.mode {
                 SignerMode::Pem => SigningMode::AppleAccount,
                 SignerMode::Adhoc => SigningMode::AdHoc,
@@ -175,13 +182,13 @@ impl SigningOptions {
         options.custom_version = non_empty(&self.version);
         options.custom_icon = non_empty(&self.icon_path).map(PathBuf::from);
         options.custom_entitlements = non_empty(&self.entitlements_path).map(PathBuf::from);
-        options.tweaks = (!self.tweaks.is_empty())
-            .then(|| self.tweaks.iter().map(PathBuf::from).collect());
+        options.tweaks =
+            (!self.tweaks.is_empty()).then(|| self.tweaks.iter().map(PathBuf::from).collect());
         options.features.support_file_sharing = self.force_file_sharing;
         options.features.support_game_mode = self.force_game_mode;
         options.features.support_pro_motion = self.force_pro_motion;
         options.features.support_liquid_glass = self.force_liquid_glass;
-        options.embedding.single_profile = self.only_register_main_bundle;
+        options.embedding.single_profile = !self.register_app_extensions;
         options.mode = match self.mode {
             SigningMode::AppleAccount => SignerMode::Pem,
             SigningMode::AdHoc => SignerMode::Adhoc,

@@ -203,11 +203,14 @@ private struct SigningForm: View {
                 }
                 if session.options.mode == .appleAccount {
                     TeamPicker(session: session)
-                    Toggle(isOn: $session.options.onlyRegisterMainBundle) {
-                        Text("Only register the main app")
-                        Text("Don’t register the app extensions and embedded apps (such as Apple Watch apps) with your Apple Account.")
+                    let extensionCount = Int(session.opened.info.extensionCount)
+                    if extensionCount > 0 {
+                        Toggle(isOn: $session.options.registerAppExtensions) {
+                            Text("Register app extensions")
+                            Text(extensionsExplanation(count: extensionCount))
+                        }
                     }
-                    if session.options.onlyRegisterMainBundle {
+                    if !session.options.registerAppExtensions {
                         FileRow(
                             "Entitlements",
                             path: session.options.entitlementsPath,
@@ -238,7 +241,7 @@ private struct SigningForm: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .animation(.default, value: session.options.mode)
-        .animation(.default, value: session.options.onlyRegisterMainBundle)
+        .animation(.default, value: session.options.registerAppExtensions)
         .animation(.default, value: session.entitlementKeys)
         .sheet(isPresented: $isEditingInfo) {
             AppInfoSheet(session: session)
@@ -309,6 +312,15 @@ private struct SigningForm: View {
             .filter { session.options[keyPath: $0.keyPath] }
             .map { String(localized: $0.title) }
         return titles.isEmpty ? String(localized: "None") : titles.formatted(.list(type: .and, width: .narrow))
+    }
+
+    /// What registering the app extensions does, and how many App IDs the
+    /// app then uses.
+    private func extensionsExplanation(count: Int) -> String {
+        if count == 1 {
+            return String(localized: "Register the app extension with your Apple Account, so that it works. The app then uses 2 App IDs instead of 1.")
+        }
+        return String(localized: "Register the \(count) app extensions with your Apple Account, so that they work. The app then uses \(count + 1) App IDs instead of 1.")
     }
 
     private func choose(_ target: ImportTarget) {

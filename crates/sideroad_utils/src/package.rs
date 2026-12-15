@@ -53,6 +53,17 @@ impl Package {
         })
     }
 
+    /// Number of app extensions and embedded apps (such as Apple Watch apps),
+    /// which each need an App ID when they are registered.
+    pub fn extension_count(&self) -> usize {
+        self.archive_entries
+            .iter()
+            .filter(|entry| entry.starts_with("Payload/") && entry.matches('/').count() > 2)
+            .filter_map(|entry| entry.strip_suffix("/Info.plist"))
+            .filter(|dir| dir.ends_with(".appex") || dir.ends_with(".app"))
+            .count()
+    }
+
     pub fn package_file(&self) -> &PathBuf {
         &self.package_file
     }
