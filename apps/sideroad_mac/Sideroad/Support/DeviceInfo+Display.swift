@@ -81,7 +81,7 @@ extension DeviceInfo {
     }
 
     /// Name of this Mac, as set in System Settings.
-    private static let computerName: String? = {
+    static let computerName: String? = {
         guard let name = SCDynamicStoreCopyComputerName(nil, nil) as String?, !name.isEmpty
         else { return nil }
         return name

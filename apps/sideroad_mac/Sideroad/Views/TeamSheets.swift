@@ -115,7 +115,11 @@ struct DevicesSheet: View {
                         CopyButton("Copy UDID", value: device.udid)
                     } label: {
                         Label {
-                            Text(device.name)
+                            if isThisMac(device) {
+                                Text("\(device.name) \(Text("· This Mac").foregroundStyle(.secondary))")
+                            } else {
+                                Text(device.name)
+                            }
                             Text(details(of: device))
                         } icon: {
                             Image(systemName: kind(of: device).symbolName)
@@ -141,6 +145,12 @@ struct DevicesSheet: View {
     private func kind(of device: RegisteredDevice) -> DeviceKind {
         app.devices.first { $0.udid.caseInsensitiveCompare(device.udid) == .orderedSame }?.kind
             ?? device.kind
+    }
+
+    private func isThisMac(_ device: RegisteredDevice) -> Bool {
+        app.devices.contains {
+            $0.connection == .local && $0.udid.caseInsensitiveCompare(device.udid) == .orderedSame
+        }
     }
 
     /// Number of devices, and when the next one expires.

@@ -50,7 +50,10 @@ final class AppModel {
         isMonitoringDevices = true
 
         let (events, continuation) = AsyncStream<DeviceEvent>.makeStream()
-        startDeviceMonitor(observer: DeviceEventForwarder(continuation: continuation))
+        startDeviceMonitor(
+            observer: DeviceEventForwarder(continuation: continuation),
+            macName: DeviceInfo.computerName ?? ""
+        )
 
         Task {
             for await event in events {

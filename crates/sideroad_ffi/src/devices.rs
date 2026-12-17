@@ -125,11 +125,18 @@ pub trait DeviceObserver: Send + Sync {
 
 /// Starts watching devices. Call it once: `observer` first receives this Mac
 /// and the devices already connected, then every change.
+///
+/// `mac_name` is the computer name of this Mac, under which it is registered
+/// with Apple.
 #[uniffi::export]
-pub fn start_device_monitor(observer: Arc<dyn DeviceObserver>) {
+pub fn start_device_monitor(observer: Arc<dyn DeviceObserver>, mac_name: String) {
     if let Some(udid) = sideroad_gestalt::get_udid() {
         let device = Device {
-            name: "This Mac".into(),
+            name: if mac_name.is_empty() {
+                "Mac".into()
+            } else {
+                mac_name
+            },
             udid,
             device_id: THIS_MAC_ID,
             usbmuxd_device: None,
