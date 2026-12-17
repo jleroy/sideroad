@@ -101,7 +101,9 @@ struct DevicesSheet: View {
         TeamListSheet(
             model: model,
             title: "Devices of “\(team.name)”",
-            message: "Sideroad registers each device on which it installs an app. Apps signed with this team, and the .ipa files exported with it, can only be installed on these devices.",
+            message: team.isFree
+                ? "When Sideroad installs an app on a device, it registers the device with Apple. Apps signed with this team, and the .ipa files exported with it, can only be installed on these devices. Free Apple Accounts can register up to 3 devices."
+                : "When Sideroad installs an app on a device, it registers the device with Apple. Apps signed with this team, and the .ipa files exported with it, can only be installed on these devices.",
             summary: summary(of: model.devices[key]),
             rowCount: model.devices[key]?.count
         ) {

@@ -213,7 +213,7 @@ private struct SigningForm: View {
                     if !session.options.registerAppExtensions {
                         FileRow(
                             "Entitlements",
-                            description: "Use your own entitlements instead of those of the app. Signing fails if your team doesn’t allow one of them.",
+                            description: "Replace the app’s entitlements with those of an entitlements file (.entitlements). Signing fails if your team doesn’t allow one of these entitlements.",
                             path: session.options.entitlementsPath,
                             choose: { choose(.entitlements) },
                             clear: { session.clearEntitlements() }
