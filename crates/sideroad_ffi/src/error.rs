@@ -24,6 +24,33 @@ pub enum SideroadError {
         /// When the next App ID expires, freeing up a place, if known.
         next_expiration: Option<std::time::SystemTime>,
     },
+    /// The anisette server address doesn't start with `https://` or `http://`.
+    #[error("Enter an address that starts with https://.")]
+    InvalidAnisetteServer,
+    /// The Apple Account has no team.
+    #[error("This account has no team.")]
+    NoTeam,
+    /// The team chosen for signing is no longer available in the account.
+    #[error("The team {team_id} is no longer available. Choose another team.")]
+    TeamUnavailable { team_id: String },
+    /// The certificate has no private key to export.
+    #[error("The certificate could not be exported.")]
+    CertificateExportFailed,
+    /// The custom entitlements file isn't a property list.
+    #[error("The entitlements file isn't a valid property list.")]
+    InvalidEntitlements,
+    /// The provisioning profile doesn't allow some of the custom entitlements.
+    #[error("The provisioning profile doesn't allow these entitlements: {}.", .entitlements.join(", "))]
+    EntitlementsNotAllowed { entitlements: Vec<String> },
+    /// Pairing files need iOS 17.4 or later.
+    #[error("Pairing files need iOS 17.4 or later.")]
+    PairingUnsupported,
+    /// The app doesn't take a pairing file.
+    #[error("This app does not take a pairing file.")]
+    PairingFileNotTaken,
+    /// A background task stopped without finishing, such as after a panic.
+    #[error("The operation stopped unexpectedly: {details}")]
+    Unexpected { details: String },
     /// Any other failure.
     #[error("{message}")]
     Failed { message: String },
@@ -35,12 +62,22 @@ impl SideroadError {
             message: message.to_string(),
         }
     }
+
+    pub(crate) fn unexpected(details: impl ToString) -> Self {
+        Self::Unexpected {
+            details: details.to_string(),
+        }
+    }
 }
 
 impl From<sideroad_utils::Error> for SideroadError {
     fn from(error: sideroad_utils::Error) -> Self {
         match error {
             sideroad_utils::Error::Core(error) => error.into(),
+            sideroad_utils::Error::InvalidEntitlements => Self::InvalidEntitlements,
+            sideroad_utils::Error::EntitlementsNotAllowed(entitlements) => {
+                Self::EntitlementsNotAllowed { entitlements }
+            }
             error => Self::failed(error),
         }
     }

@@ -490,20 +490,15 @@ impl Signer {
         let entitlements = Value::from_reader(std::io::Cursor::new(entitlements))
             .ok()
             .and_then(Value::into_dictionary)
-            .ok_or_else(|| {
-                Error::Other("The entitlements file isn't a valid property list.".into())
-            })?;
+            .ok_or(Error::InvalidEntitlements)?;
 
-        let refused: Vec<&str> = entitlements
+        let refused: Vec<String> = entitlements
             .keys()
             .filter(|key| !allowed.contains_key(key))
-            .map(String::as_str)
+            .cloned()
             .collect();
         if !refused.is_empty() {
-            return Err(Error::Other(format!(
-                "The provisioning profile doesn't allow these entitlements: {}.",
-                refused.join(", ")
-            )));
+            return Err(Error::EntitlementsNotAllowed(refused));
         }
         Ok(())
     }

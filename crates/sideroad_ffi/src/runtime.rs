@@ -26,7 +26,7 @@ where
     RUNTIME
         .spawn(future)
         .await
-        .map_err(|e| SideroadError::failed(format!("The operation stopped unexpectedly: {e}")))?
+        .map_err(SideroadError::unexpected)?
 }
 
 /// Like [`spawn`], for operations whose callbacks block their thread while
@@ -44,7 +44,7 @@ where
     RUNTIME
         .spawn_blocking(move || handle.block_on(make_future()))
         .await
-        .map_err(|e| SideroadError::failed(format!("The operation stopped unexpectedly: {e}")))?
+        .map_err(SideroadError::unexpected)?
 }
 
 /// Waits for a future from Swift while on a blocking thread.

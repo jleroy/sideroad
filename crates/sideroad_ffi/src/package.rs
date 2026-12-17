@@ -27,7 +27,8 @@ impl AppPackage {
             .lock()
             .unwrap()
             .clone()
-            .ok_or_else(|| SideroadError::failed("The package was closed."))
+            // Only `None` while the object is dropped.
+            .ok_or_else(|| SideroadError::unexpected("the package was already released"))
     }
 
     pub(crate) fn app(&self) -> SignerApp {
@@ -80,7 +81,7 @@ pub async fn open_package(path: String) -> Result<Arc<AppPackage>> {
     runtime::spawn(async move {
         let package = tokio::task::spawn_blocking(move || Package::new(PathBuf::from(path)))
             .await
-            .map_err(SideroadError::failed)??;
+            .map_err(SideroadError::unexpected)??;
 
         let mut defaults = SignerOptions::default();
         package.load_into_signer_options(&mut defaults);

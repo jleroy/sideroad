@@ -80,9 +80,7 @@ pub fn set_anisette_server(server: Option<String>) -> Result<()> {
             .or_else(|| server.strip_prefix("http://"))
             .is_some_and(|host| !host.is_empty() && !host.contains(char::is_whitespace));
         if !valid {
-            return Err(SideroadError::failed(
-                "Enter an address that starts with https://.",
-            ));
+            return Err(SideroadError::InvalidAnisetteServer);
         }
     }
     let _guard = STORE_LOCK.lock().unwrap();
@@ -115,7 +113,7 @@ pub(crate) async fn developer_session(account: &GsaAccount) -> Result<(Developer
     }
 
     let Some(first_team) = teams.first() else {
-        return Err(SideroadError::failed("This account has no team."));
+        return Err(SideroadError::NoTeam);
     };
 
     let team_id = account.team_id();
@@ -123,9 +121,9 @@ pub(crate) async fn developer_session(account: &GsaAccount) -> Result<(Developer
         return Ok((session, first_team.team_id.clone()));
     }
     if !teams.iter().any(|t| &t.team_id == team_id) {
-        return Err(SideroadError::failed(format!(
-            "The team {team_id} is no longer available. Choose another team."
-        )));
+        return Err(SideroadError::TeamUnavailable {
+            team_id: team_id.clone(),
+        });
     }
     Ok((session, team_id.clone()))
 }
@@ -489,7 +487,7 @@ pub async fn export_certificate(
 
         identity
             .p12_data
-            .ok_or_else(|| SideroadError::failed("The certificate could not be exported."))
+            .ok_or(SideroadError::CertificateExportFailed)
     })
     .await
 }

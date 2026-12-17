@@ -57,7 +57,7 @@ async fn install(device: &Device, bundle_identifier: &str, path: &str) -> Result
 fn supported_os_version(device_id: u32) -> Result<(u32, u32)> {
     devices::os_version(device_id)
         .filter(|v| *v >= MINIMUM_OS_VERSION)
-        .ok_or_else(|| SideroadError::failed("Pairing files need iOS 17.4 or later."))
+        .ok_or(SideroadError::PairingUnsupported)
 }
 
 /// An app that takes a pairing file: one per copy installed on the device,
@@ -141,7 +141,7 @@ pub async fn install_pairing_file(device_id: u32, bundle_identifier: String) -> 
             .find(|a| a.bundle_id.as_deref() == Some(bundle_identifier.as_str()))
             .filter(|a| SUPPORTED_APPS.contains(&a.app))
             .and_then(|a| pairing_file_path(a.app, os_version))
-            .ok_or_else(|| SideroadError::failed("This app does not take a pairing file."))?;
+            .ok_or(SideroadError::PairingFileNotTaken)?;
         install(&device, &bundle_identifier, path).await
     })
     .await

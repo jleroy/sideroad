@@ -702,6 +702,16 @@
         }
       }
     },
+    "Enter an address that starts with https://." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez une adresse qui commence par « https:// »."
+          }
+        }
+      }
+    },
     "Enter the code sent by SMS to your phone number." : {
       "localizations" : {
         "fr" : {
@@ -1825,12 +1835,32 @@
         }
       }
     },
+    "The entitlements file isn’t a valid property list." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de droits n’est pas une liste de propriétés valide."
+          }
+        }
+      }
+    },
     "The next one expires on %@." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le prochain expire le %@."
+          }
+        }
+      }
+    },
+    "The operation stopped unexpectedly: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’opération s’est arrêtée de manière inattendue : %@"
           }
         }
       }
@@ -1881,6 +1911,16 @@
         }
       }
     },
+    "The team %@ is no longer available. Choose another team." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’équipe %@ n’est plus disponible. Choisissez une autre équipe."
+          }
+        }
+      }
+    },
     "The team could not be changed." : {
       "localizations" : {
         "fr" : {
@@ -1897,6 +1937,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les équipes de « %@ » n’ont pas pu être actualisées."
+          }
+        }
+      }
+    },
+    "This app doesn’t take a pairing file." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app n’accepte pas de fichier d’appairage."
           }
         }
       }
@@ -1923,6 +1973,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cette app a une extension, comme un widget ou une extension de partage. L’enregistrer lui permet de fonctionner, mais utilise 2 identifiants d’app au lieu d’un."
+          }
+        }
+      }
+    },
+    "This Apple Account has no team." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte Apple n’a aucune équipe."
           }
         }
       }
@@ -2083,6 +2143,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de vous connecter."
+          }
+        }
+      }
+    },
+    "Your team doesn’t allow the entitlement %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre équipe n’autorise pas le droit %@."
+          }
+        }
+      }
+    },
+    "Your team doesn’t allow these entitlements: %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre équipe n’autorise pas ces droits : %@."
           }
         }
       }

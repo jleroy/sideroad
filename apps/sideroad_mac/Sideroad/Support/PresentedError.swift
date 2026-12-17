@@ -54,6 +54,26 @@ struct PresentedError: Identifiable {
             return limit + " " + String(localized: "The next one expires on \(date).")
         case .AccountNotFound:
             return String(localized: "The Apple Account was not found.")
+        case .InvalidAnisetteServer:
+            return String(localized: "Enter an address that starts with https://.")
+        case .NoTeam:
+            return String(localized: "This Apple Account has no team.")
+        case .TeamUnavailable(let teamID):
+            return String(localized: "The team \(teamID) is no longer available. Choose another team.")
+        case .CertificateExportFailed:
+            return String(localized: "The certificate could not be exported.")
+        case .InvalidEntitlements:
+            return String(localized: "The entitlements file isn’t a valid property list.")
+        case .EntitlementsNotAllowed(let entitlements):
+            return entitlements.count == 1
+                ? String(localized: "Your team doesn’t allow the entitlement \(entitlements[0]).")
+                : String(localized: "Your team doesn’t allow these entitlements: \(entitlements.formatted(.list(type: .and))).")
+        case .PairingUnsupported:
+            return String(localized: "Pairing files need iOS 17.4 or later.")
+        case .PairingFileNotTaken:
+            return String(localized: "This app doesn’t take a pairing file.")
+        case .Unexpected(let details):
+            return String(localized: "The operation stopped unexpectedly: \(details)")
         case .Failed(let message):
             return message
         }

@@ -53,6 +53,10 @@ pub enum Error {
     Idevice(#[from] idevice::IdeviceError),
     #[error("Codesign error: {0}")]
     Codesign(#[from] sideroad_core::AppleCodesignError),
+    #[error("The entitlements file isn't a valid property list.")]
+    InvalidEntitlements,
+    #[error("The provisioning profile doesn't allow these entitlements: {}.", .0.join(", "))]
+    EntitlementsNotAllowed(Vec<String>),
     #[error("Other error: {0}")]
     Other(String),
     #[error("Image error: {0}")]
