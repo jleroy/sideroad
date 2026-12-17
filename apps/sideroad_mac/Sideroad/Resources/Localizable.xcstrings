@@ -962,6 +962,26 @@
         }
       }
     },
+    "Interface" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interface"
+          }
+        }
+      }
+    },
+    "Language" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue"
+          }
+        }
+      }
+    },
     "Leave a field empty to keep the value of the app." : {
       "localizations" : {
         "fr" : {
@@ -1402,6 +1422,26 @@
         }
       }
     },
+    "Restart Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrer maintenant"
+          }
+        }
+      }
+    },
+    "Restart Sideroad to use the new language." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrez Sideroad pour utiliser la nouvelle langue."
+          }
+        }
+      }
+    },
     "Send Code by SMS" : {
       "localizations" : {
         "fr" : {
@@ -1571,6 +1611,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signature de l’app…"
+          }
+        }
+      }
+    },
+    "System Language" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue du système"
           }
         }
       }

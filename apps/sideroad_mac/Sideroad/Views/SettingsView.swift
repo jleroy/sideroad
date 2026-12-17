@@ -290,10 +290,36 @@ private struct AdvancedSettings: View {
     let model: AccountsModel
     @State private var server = ""
     @State private var isResetPresented = false
+    @State private var language = AppLanguage.selected
     @FocusState private var isServerFocused: Bool
 
     var body: some View {
         Form {
+            Section {
+                Picker("Language", selection: $language) {
+                    Text("System Language").tag(String?.none)
+                    Divider()
+                    ForEach(AppLanguage.supported, id: \.self) { code in
+                        Text(verbatim: AppLanguage.displayName(of: code)).tag(Optional(code))
+                    }
+                }
+                .onChange(of: language) {
+                    AppLanguage.selected = language
+                }
+
+                if language != AppLanguage.selectedAtLaunch {
+                    LabeledContent {
+                        Button("Restart Now") {
+                            AppLanguage.relaunch()
+                        }
+                    } label: {
+                        Text("Restart Sideroad to use the new language.")
+                    }
+                }
+            } header: {
+                Text("Interface")
+            }
+
             Section {
                 TextField(text: $server, prompt: Text(verbatim: defaultAnisetteServer())) {
                     Text("Server")
