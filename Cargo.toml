@@ -1,16 +1,15 @@
 [workspace]
 resolver = "3"
 members = [
-    "apps/sideroad_app",
     "apps/sideroad_cli",
     "3rdparty/decompress",
     "3rdparty/omnisette",
     "crates/sideroad_core",
+    "crates/sideroad_ffi",
     "crates/sideroad_gestalt",
     "crates/sideroad_store",
     "crates/sideroad_utils",
 ]
-default-members = ["apps/sideroad_app"]
 
 [workspace.package]
 edition = "2024"

@@ -24,8 +24,6 @@ pub struct SignerOptions {
     pub tweaks: Option<Vec<PathBuf>>,
     /// App type.
     pub app: SignerApp,
-    /// Apply autorefresh
-    pub refresh: bool,
 }
 
 impl Default for SignerOptions {
@@ -42,7 +40,6 @@ impl Default for SignerOptions {
             install_mode: SignerInstallMode::default(),
             tweaks: None,
             app: SignerApp::Default,
-            refresh: false,
         }
     }
 }
@@ -69,7 +66,6 @@ impl SignerOptions {
 pub struct SignerFeatures {
     pub support_minimum_os_version: bool,
     pub support_file_sharing: bool,
-    pub support_ipad_fullscreen: bool,
     pub support_game_mode: bool,
     pub support_pro_motion: bool,
     pub support_liquid_glass: bool,
@@ -221,8 +217,10 @@ impl SignerApp {
             ("com.halfeatentoast.devcapture", SignerApp::AutoCapture),
         ];
 
+        // Sideloaded copies often have a suffix, such as the team ID:
+        // `com.SideStore.SideStore.XXXXXXXXXX`.
         for &(known_id, app) in KNOWN_APPS {
-            if id.contains(known_id) {
+            if id == known_id || id.starts_with(&format!("{known_id}.")) {
                 return app;
             }
         }
@@ -264,11 +262,12 @@ impl SignerApp {
             ("stikstore", SignerApp::StikStore),
             ("reynard", SignerApp::Reynard),
             ("ksign", SignerApp::Ksign),
-            ("dev auto capture", SignerApp::AutoCapture),
+            ("devautocapture", SignerApp::AutoCapture),
         ];
 
-        for &(needle, app) in KNOWN_APP_NAMES {
-            if normalized.contains(needle) {
+        // The whole name must match: another app could contain it.
+        for &(known_name, app) in KNOWN_APP_NAMES {
+            if normalized == known_name {
                 return app;
             }
         }

@@ -1,0 +1,32 @@
+[package]
+name = "sideroad_ffi"
+description = "Swift bindings for the Sideroad macOS app."
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+# The static library is linked into the app; the dynamic one is only used by
+# `uniffi-bindgen` to read the interface when generating the Swift bindings.
+crate-type = ["staticlib", "cdylib", "lib"]
+
+[[bin]]
+name = "uniffi-bindgen-swift"
+path = "uniffi-bindgen-swift.rs"
+
+[dependencies]
+uniffi = { version = "0.33", features = ["cli"] }
+async-trait = "0.1"
+idevice.workspace = true
+tokio.workspace = true
+thiserror.workspace = true
+futures = { workspace = true, features = ["executor"] }
+env_logger.workspace = true
+log.workspace = true
+rustls.workspace = true
+sideroad_core = { path = "../sideroad_core", features = ["tweaks"] }
+sideroad_gestalt = { path = "../sideroad_gestalt" }
+sideroad_store = { path = "../sideroad_store" }
+sideroad_utils = { path = "../sideroad_utils" }

@@ -41,7 +41,7 @@ pub fn check_error(res: &plist::Dictionary) -> Result<(), Error> {
     };
 
     if res.get("ec").unwrap().as_signed_integer().unwrap() != 0 {
-        return Err(Error::AuthSrpWithMessage(
+        return Err(Error::AppleAuthentication(
             res.get("ec").unwrap().as_signed_integer().unwrap().into(),
             res.get("em").unwrap().as_string().unwrap().to_owned(),
         ));

@@ -26,7 +26,7 @@ jobs:
           CARGO_PROFILE_RELEASE_DEBUG: "false"
           CARGO_PROFILE_RELEASE_INCREMENTAL: "false"
         run: |
-          make macos PROFILE=release BUNDLE=1
+          make PROFILE=release
 
       # Ad-hoc signature (no paid Apple Developer account): required for
       # binaries to run on Apple Silicon, but not trusted by Gatekeeper.

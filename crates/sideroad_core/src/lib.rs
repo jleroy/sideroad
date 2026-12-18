@@ -1,6 +1,9 @@
 pub mod auth;
 pub mod developer;
+mod locale;
 mod utils;
+
+pub use locale::set_locale;
 
 pub use apple_codesign::{AppleCodesignError, SettingsScope, SigningSettings, UnifiedSigner};
 
@@ -39,10 +42,12 @@ pub enum Error {
     DeveloperSessionRequestFailed,
     #[error("Authentication SRP error {0}: {1}")]
     AuthSrpWithMessage(i64, String),
+    #[error("Apple authentication error {0}: {1}")]
+    AppleAuthentication(i64, String),
+    #[error("Certificate reset cancelled")]
+    CertificateResetCancelled,
     #[error("Authentication extra step required: {0}")]
     ExtraStep(String),
-    #[error("Bad 2FA code")]
-    Bad2faCode,
     #[error("Failed to parse")]
     Parse, // TODO: better parsing errors
     #[error("I/O error: {0}")]
@@ -90,4 +95,17 @@ pub fn client() -> Result<reqwest::Client, Error> {
         .build()?;
 
     Ok(client)
+}
+
+impl Error {
+    /// Whether a server couldn't be reached: no network, unknown host, refused
+    /// connection or timeout.
+    pub fn is_connection_failure(&self) -> bool {
+        let error = match self {
+            Error::Reqwest(error) => error,
+            Error::Anisette(omnisette::AnisetteError::ReqwestError(error)) => error,
+            _ => return false,
+        };
+        error.is_connect() || error.is_timeout()
+    }
 }

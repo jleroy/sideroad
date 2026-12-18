@@ -58,11 +58,9 @@ impl Signer {
             bundle.set_info_plist_key("UISupportsDocumentBrowser", true)?;
         }
 
-        if self.options.features.support_ipad_fullscreen {
-            bundle.set_info_plist_key("UIRequiresFullScreen", true)?;
-        }
-
         if self.options.features.support_game_mode {
+            // iOS 18.6 and later; `GCSupportsGameMode` for iOS 18.0 to 18.5.
+            bundle.set_info_plist_key("LSSupportsGameMode", true)?;
             bundle.set_info_plist_key("GCSupportsGameMode", true)?;
         }
 
@@ -74,7 +72,11 @@ impl Signer {
 
         if self.options.mode != SignerMode::Adhoc && self.options.custom_identifier.is_none() {
             if let (Some(identifier), Some(team_id)) = (identifier.as_ref(), team_id.as_ref()) {
-                self.options.custom_identifier = Some(format!("{identifier}.{team_id}"));
+                // An app signed before already has the team ID: don't append
+                // it a second time, which would need a new App ID.
+                if !identifier.split('.').any(|part| part == team_id.as_str()) {
+                    self.options.custom_identifier = Some(format!("{identifier}.{team_id}"));
+                }
             }
         }
 
@@ -227,7 +229,6 @@ impl Signer {
         bundle: &Bundle,
         session: &DeveloperSession,
         team_id: &String,
-        is_refresh: bool,
     ) -> Result<(), Error> {
         if self.options.mode != SignerMode::Pem {
             return Ok(());
@@ -296,11 +297,7 @@ impl Signer {
                         if !group.starts_with("group.") {
                             continue;
                         }
-                        let mut group_name = format!("{group}.{team_id}");
-
-                        if is_refresh {
-                            group_name = group.clone();
-                        }
+                        let group_name = format!("{group}.{team_id}");
                         let group_id = session
                             .qh_ensure_app_group(&team_id, &group_name, &group_name)
                             .await?;
@@ -321,20 +318,18 @@ impl Signer {
                         app_group_ids.push(default_group_id.application_group);
                     }
 
-                    if !is_refresh {
-                        if signer_settings.app == SignerApp::SideStore
-                            || signer_settings.app == SignerApp::AltStore
-                        {
-                            bundle.set_info_plist_key(
-                                "ALTAppGroups",
-                                Value::Array(
-                                    app_groups
-                                        .iter()
-                                        .map(|s| Value::String(format!("{s}.{team_id}")))
-                                        .collect(),
-                                ),
-                            )?;
-                        }
+                    if signer_settings.app == SignerApp::SideStore
+                        || signer_settings.app == SignerApp::AltStore
+                    {
+                        bundle.set_info_plist_key(
+                            "ALTAppGroups",
+                            Value::Array(
+                                app_groups
+                                    .iter()
+                                    .map(|s| Value::String(format!("{s}.{team_id}")))
+                                    .collect(),
+                            ),
+                        )?;
                     }
 
                     session
@@ -411,6 +406,8 @@ impl Signer {
         }
 
         let mut entitlements_xml = entitlements_xml.clone();
+        // Entitlements the provisioning profile of this bundle allows.
+        let mut allowed_entitlements: Option<plist::Dictionary> = None;
 
         // Only Apps and AppExtensions should have entitlements from provisioning profiles
         // Dylibs, frameworks, and other components should be signed without entitlements
@@ -450,6 +447,7 @@ impl Signer {
                 if let Ok(ent_xml) = prov.entitlements_as_bytes() {
                     entitlements_xml = String::from_utf8_lossy(&ent_xml).to_string();
                 }
+                allowed_entitlements = Some(prov.entitlements().clone());
             }
         }
 
@@ -457,6 +455,9 @@ impl Signer {
             if self.options.embedding.single_profile {
                 if let Some(ent_path) = &self.options.custom_entitlements {
                     let ent_bytes = std::fs::read(ent_path)?;
+                    if let Some(allowed) = &allowed_entitlements {
+                        Self::check_custom_entitlements(&ent_bytes, allowed)?;
+                    }
                     entitlements_xml = String::from_utf8_lossy(&ent_bytes).to_string();
                 }
             }
@@ -465,6 +466,29 @@ impl Signer {
 
         UnifiedSigner::new(settings).sign_path_in_place(bundle.bundle_dir())?;
 
+        Ok(())
+    }
+
+    /// Fails if the custom entitlements are not a property list, or contain
+    /// entitlements the provisioning profile doesn't allow: the device would
+    /// refuse the app only after it is sent.
+    fn check_custom_entitlements(
+        entitlements: &[u8],
+        allowed: &plist::Dictionary,
+    ) -> Result<(), Error> {
+        let entitlements = Value::from_reader(std::io::Cursor::new(entitlements))
+            .ok()
+            .and_then(Value::into_dictionary)
+            .ok_or(Error::InvalidEntitlements)?;
+
+        let refused: Vec<String> = entitlements
+            .keys()
+            .filter(|key| !allowed.contains_key(key))
+            .cloned()
+            .collect();
+        if !refused.is_empty() {
+            return Err(Error::EntitlementsNotAllowed(refused));
+        }
         Ok(())
     }
 

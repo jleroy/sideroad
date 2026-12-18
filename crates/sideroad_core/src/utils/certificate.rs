@@ -326,9 +326,7 @@ impl CertificateIdentity {
                         if !warned_about_reset {
                             if let Some(callback) = on_certificate_reset.as_deref_mut() {
                                 if !callback() {
-                                    return Err(Error::Certificate(
-                                        "Certificate reset cancelled".into(),
-                                    ));
+                                    return Err(Error::CertificateResetCancelled);
                                 }
                             }
                             warned_about_reset = true;

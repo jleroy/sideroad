@@ -56,6 +56,7 @@ impl AnisetteData {
         }
 
         let mut headers = self.base_headers.clone();
+        headers.insert("X-Apple-Locale".to_owned(), crate::locale::locale());
         let old_client_info = headers.remove("X-Mme-Client-Info");
 
         if client_info {
@@ -86,7 +87,7 @@ impl AnisetteData {
         if cpd {
             headers.insert("bootstrap".to_owned(), "true".to_owned());
             headers.insert("icscrec".to_owned(), "true".to_owned());
-            headers.insert("loc".to_owned(), "en_GB".to_owned());
+            headers.insert("loc".to_owned(), crate::locale::locale());
             headers.insert("pbe".to_owned(), "false".to_owned());
             headers.insert("prkgen".to_owned(), "true".to_owned());
             headers.insert("svct".to_owned(), "iCloud".to_owned());

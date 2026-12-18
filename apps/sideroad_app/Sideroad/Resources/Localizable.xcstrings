@@ -1,0 +1,2258 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+      "shouldTranslate" : false
+    },
+    "· This Mac" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· Ce Mac"
+          }
+        }
+      }
+    },
+    "“%@” could not be paired." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » n’a pas pu être appairé."
+          }
+        }
+      }
+    },
+    "“%@” isn’t a valid entitlements file." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » n’est pas un fichier de droits valide."
+          }
+        }
+      }
+    },
+    "%@ (%@)" : {
+      "shouldTranslate" : false
+    },
+    "%@ %@" : {
+      "shouldTranslate" : false
+    },
+    "%@ This can take a few minutes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Cela peut prendre quelques minutes."
+          }
+        }
+      }
+    },
+    "%lld App IDs registered." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld identifiants d’app enregistrés."
+          }
+        }
+      }
+    },
+    "%lld App IDs registered. The next one expires on %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld App IDs registered. The next one expires on %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld identifiants d’app enregistrés. Le prochain expire le %2$@."
+          }
+        }
+      }
+    },
+    "%lld devices registered." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareils enregistrés."
+          }
+        }
+      }
+    },
+    "%lld devices registered. The next one expires on %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld devices registered. The next one expires on %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld appareils enregistrés. Le prochain expire le %2$@."
+          }
+        }
+      }
+    },
+    "1 App ID registered." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 identifiant d’app enregistré."
+          }
+        }
+      }
+    },
+    "1 App ID registered. It expires on %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 identifiant d’app enregistré. Il expire le %@."
+          }
+        }
+      }
+    },
+    "1 device registered." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 appareil enregistré."
+          }
+        }
+      }
+    },
+    "1 device registered. It expires on %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 appareil enregistré. Il expire le %@."
+          }
+        }
+      }
+    },
+    "6 digits" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6 chiffres"
+          }
+        }
+      }
+    },
+    "Accounts" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comptes"
+          }
+        }
+      }
+    },
+    "Ad Hoc" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad hoc"
+          }
+        }
+      }
+    },
+    "Add Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un compte"
+          }
+        }
+      }
+    },
+    "Add Account…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un compte…"
+          }
+        }
+      }
+    },
+    "Add an Account…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un compte…"
+          }
+        }
+      }
+    },
+    "Add an Apple Account in the settings first." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez d’abord un compte Apple dans les réglages."
+          }
+        }
+      }
+    },
+    "Add an Apple Account to sign apps." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez un compte Apple pour signer des apps."
+          }
+        }
+      }
+    },
+    "Add…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter…"
+          }
+        }
+      }
+    },
+    "Advanced" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avancé"
+          }
+        }
+      }
+    },
+    "Allow refresh rates up to 120 Hz on compatible iPhone models." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser des fréquences d’actualisation jusqu’à 120 Hz sur les modèles d’iPhone compatibles."
+          }
+        }
+      }
+    },
+    "An app’s extension installed on the device already uses this bundle identifier. Choose another one in “Edit…”, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une extension d’app installée sur l’appareil utilise déjà cet identifiant de paquet. Veuillez en choisir un autre dans « Modifier… » puis réessayer."
+          }
+        }
+      }
+    },
+    "Anisette" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anisette"
+          }
+        }
+      }
+    },
+    "App IDs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifiants d’app"
+          }
+        }
+      }
+    },
+    "App IDs of “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifiants d’app de « %@ »"
+          }
+        }
+      }
+    },
+    "Apple Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Apple"
+          }
+        }
+      }
+    },
+    "Apple requires Anisette data to identify the device that signs in. Sideroad gets it from an Anisette server, which receives a random identifier for this Mac and your IP address, but never your Apple Account information." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple exige des données Anisette pour identifier l’appareil qui se connecte. Sideroad les obtient auprès d’un serveur Anisette, qui reçoit un identifiant aléatoire pour ce Mac et votre adresse IP, mais jamais les informations de votre compte Apple."
+          }
+        }
+      }
+    },
+    "Apple sees this Mac as a new device at the next sign-in, and may ask for a two-factor code again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À la prochaine connexion, Apple considérera ce Mac comme un nouvel appareil et pourra redemander un code de validation."
+          }
+        }
+      }
+    },
+    "Apps already installed with this account keep working until they expire." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les apps déjà installées avec ce compte continuent de fonctionner jusqu’à leur expiration."
+          }
+        }
+      }
+    },
+    "Apps installed without signing can’t be modified." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les apps installées sans signature ne peuvent pas être modifiées."
+          }
+        }
+      }
+    },
+    "Apps such as SideStore or StikDebug need a pairing file to connect to the device by themselves. It gives them full access to the device: only install it in apps you trust." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les apps comme SideStore ou StikDebug ont besoin d’un fichier d’appairage pour se connecter elles-mêmes à l’appareil. Il leur donne un accès complet à l’appareil : ne l’installez que dans des apps de confiance."
+          }
+        }
+      }
+    },
+    "Bundle identifier" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifiant de paquet"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler"
+          }
+        }
+      }
+    },
+    "Canceling…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulation…"
+          }
+        }
+      }
+    },
+    "Certificate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificat"
+          }
+        }
+      }
+    },
+    "Change the name, identifier, version and icon of the app" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le nom, l’identifiant, la version et l’icône de l’app"
+          }
+        }
+      }
+    },
+    "Checking the Apple Account…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification du compte Apple…"
+          }
+        }
+      }
+    },
+    "Choose a property list that contains a dictionary of entitlements." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une liste de propriétés qui contient un dictionnaire de droits."
+          }
+        }
+      }
+    },
+    "Choose File…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un fichier…"
+          }
+        }
+      }
+    },
+    "Choose Icon…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une icône…"
+          }
+        }
+      }
+    },
+    "Choose…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir…"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer"
+          }
+        }
+      }
+    },
+    "Click to choose an icon, or drop an image here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez pour choisir une icône, ou déposez une image ici."
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer"
+          }
+        }
+      }
+    },
+    "Close this app" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer cette app"
+          }
+        }
+      }
+    },
+    "Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code"
+          }
+        }
+      }
+    },
+    "Connect an iPhone or iPad to this Mac with a cable, or trust it over Wi‑Fi." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez un iPhone ou un iPad à ce Mac avec un câble, ou faites-lui confiance en Wi‑Fi."
+          }
+        }
+      }
+    },
+    "Connected over Wi‑Fi" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecté en Wi‑Fi"
+          }
+        }
+      }
+    },
+    "Copy Bundle Identifier" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier l’identifiant de paquet"
+          }
+        }
+      }
+    },
+    "Copy UDID" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier l’UDID"
+          }
+        }
+      }
+    },
+    "Data" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données"
+          }
+        }
+      }
+    },
+    "Delete" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer"
+          }
+        }
+      }
+    },
+    "Delete the App ID “%@”?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer l’identifiant d’app « %@ » ?"
+          }
+        }
+      }
+    },
+    "Delete this App ID" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer cet identifiant d’app"
+          }
+        }
+      }
+    },
+    "Delete…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer…"
+          }
+        }
+      }
+    },
+    "Details…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détails…"
+          }
+        }
+      }
+    },
+    "Device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareil"
+          }
+        }
+      }
+    },
+    "Devices" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils"
+          }
+        }
+      }
+    },
+    "Devices of “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils de « %@ »"
+          }
+        }
+      }
+    },
+    "Devices on which the apps signed with this team can be installed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils sur lesquels les apps signées avec cette équipe peuvent être installées."
+          }
+        }
+      }
+    },
+    "Didn’t get a code?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous n’avez pas reçu de code ?"
+          }
+        }
+      }
+    },
+    "Don’t Sign" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne pas signer"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé"
+          }
+        }
+      }
+    },
+    "Drop an App Here" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déposez une app ici"
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier"
+          }
+        }
+      }
+    },
+    "Edit…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier…"
+          }
+        }
+      }
+    },
+    "Email or Phone Number" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse e-mail ou numéro de téléphone"
+          }
+        }
+      }
+    },
+    "Enter an address that starts with https://." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez une adresse qui commence par « https:// »."
+          }
+        }
+      }
+    },
+    "Enter the code sent by SMS to your phone number." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez le code envoyé par SMS à votre numéro de téléphone."
+          }
+        }
+      }
+    },
+    "Enter the code shown on your other Apple devices." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez le code affiché sur vos autres appareils Apple."
+          }
+        }
+      }
+    },
+    "Enter the Verification Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez le code de validation"
+          }
+        }
+      }
+    },
+    "Entitlements" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Droits"
+          }
+        }
+      }
+    },
+    "Expires %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expire le %@"
+          }
+        }
+      }
+    },
+    "Export the development certificate as a .p12 file without password, for apps like SideStore or Feather." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter le certificat de développement dans un fichier « .p12 » sans mot de passe, pour des apps comme SideStore ou Feather."
+          }
+        }
+      }
+    },
+    "Export…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter…"
+          }
+        }
+      }
+    },
+    "Exported “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » exporté"
+          }
+        }
+      }
+    },
+    "Exporting the app…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportation de l’app…"
+          }
+        }
+      }
+    },
+    "Extracting the app…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraction de l’app…"
+          }
+        }
+      }
+    },
+    "File sharing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partage de fichiers"
+          }
+        }
+      }
+    },
+    "Force Features" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forcer des fonctionnalités"
+          }
+        }
+      }
+    },
+    "Force the Liquid Glass design on iOS 26+." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forcer le design Liquid Glass sous iOS 26 ou ultérieur."
+          }
+        }
+      }
+    },
+    "Forced features" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fonctionnalités forcées"
+          }
+        }
+      }
+    },
+    "Free Apple Accounts can register up to 10 App IDs every 7 days. Deleting an App ID doesn’t free up space: it still counts until it expires, 7 days after it was registered." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les comptes Apple gratuits peuvent enregistrer jusqu’à 10 identifiants d’app tous les 7 jours. Supprimer un identifiant d’app ne libère pas de place : il compte jusqu’à son expiration, 7 jours après son enregistrement."
+          }
+        }
+      }
+    },
+    "Game Mode" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode Jeu"
+          }
+        }
+      }
+    },
+    "Hide" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer"
+          }
+        }
+      }
+    },
+    "Hide this message" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer ce message"
+          }
+        }
+      }
+    },
+    "Identifiers registered for the apps signed with this team." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifiants enregistrés pour les apps signées avec cette équipe."
+          }
+        }
+      }
+    },
+    "If your email and password are correct, reset the Anisette data in Settings > Advanced, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si votre adresse e-mail et votre mot de passe sont corrects, réinitialisez les données Anisette dans Réglages > Avancé, puis réessayez."
+          }
+        }
+      }
+    },
+    "Install" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer"
+          }
+        }
+      }
+    },
+    "Install the app as it is, without changing or signing it again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer l’app telle quelle, sans la modifier ni la signer à nouveau."
+          }
+        }
+      }
+    },
+    "Install the pairing file of this device in its apps." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer le fichier d’appairage de cet appareil dans ses apps."
+          }
+        }
+      }
+    },
+    "Installed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installé"
+          }
+        }
+      }
+    },
+    "Installed on “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installée sur « %@ »"
+          }
+        }
+      }
+    },
+    "Installing the app…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installation de l’app…"
+          }
+        }
+      }
+    },
+    "Interface" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interface"
+          }
+        }
+      }
+    },
+    "Language" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue"
+          }
+        }
+      }
+    },
+    "Leave a field empty to keep the value of the app." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laissez un champ vide pour conserver la valeur de l’app."
+          }
+        }
+      }
+    },
+    "Leave empty to use the default server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laissez vide pour utiliser le serveur par défaut."
+          }
+        }
+      }
+    },
+    "Let the system turn on Game Mode while the app is open. Game Mode reduces background activity and lowers the latency of wireless controllers and AirPods." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permettre au système d’activer le mode Jeu lorsque l’app est ouverte. Le mode Jeu réduit l’activité en arrière-plan et diminue la latence des manettes sans fil et des AirPods."
+          }
+        }
+      }
+    },
+    "Liquid Glass" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquid Glass"
+          }
+        }
+      }
+    },
+    "Method" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Méthode"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom"
+          }
+        }
+      }
+    },
+    "Needs iOS %@ or later" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessite iOS %@ ou ultérieur"
+          }
+        }
+      }
+    },
+    "No Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun compte"
+          }
+        }
+      }
+    },
+    "No Accounts" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun compte"
+          }
+        }
+      }
+    },
+    "No App IDs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun identifiant d’app"
+          }
+        }
+      }
+    },
+    "No Device Selected" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun appareil sélectionné"
+          }
+        }
+      }
+    },
+    "No Devices" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun appareil"
+          }
+        }
+      }
+    },
+    "No Devices Connected" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun appareil connecté"
+          }
+        }
+      }
+    },
+    "No Teams" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune équipe"
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun"
+          }
+        }
+      }
+    },
+    "None (Features)" : {
+      "comment" : "No forced feature.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "None"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune"
+          }
+        }
+      }
+    },
+    "None (Team)" : {
+      "comment" : "No team to sign with.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "None"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune"
+          }
+        }
+      }
+    },
+    "Not installed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non installée"
+          }
+        }
+      }
+    },
+    "Number ending in %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numéro se terminant par %@"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Open Settings…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les réglages…"
+          }
+        }
+      }
+    },
+    "Open…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir…"
+          }
+        }
+      }
+    },
+    "Opening…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouverture…"
+          }
+        }
+      }
+    },
+    "Pair" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appairer"
+          }
+        }
+      }
+    },
+    "Pairing File" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier d’appairage"
+          }
+        }
+      }
+    },
+    "Pairing File…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier d’appairage…"
+          }
+        }
+      }
+    },
+    "Pairing files need iOS 17.4 or later." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fichiers d’appairage nécessitent iOS 17.4 ou ultérieur."
+          }
+        }
+      }
+    },
+    "Password" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mot de passe"
+          }
+        }
+      }
+    },
+    "ProMotion" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ProMotion"
+          }
+        }
+      }
+    },
+    "Refresh App IDs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser les identifiants d’app"
+          }
+        }
+      }
+    },
+    "Refresh Apps" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser les apps"
+          }
+        }
+      }
+    },
+    "Refresh Devices" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser les appareils"
+          }
+        }
+      }
+    },
+    "Refresh Teams" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser les équipes"
+          }
+        }
+      }
+    },
+    "Register app extensions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer les extensions"
+          }
+        }
+      }
+    },
+    "Registering the device…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement de l’appareil…"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer"
+          }
+        }
+      }
+    },
+    "Remove “%@” from This Mac?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer « %@ » de ce Mac ?"
+          }
+        }
+      }
+    },
+    "Remove Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le compte"
+          }
+        }
+      }
+    },
+    "Replace the app’s entitlements with those of an entitlements file (.entitlements). Signing fails if your team doesn’t allow one of these entitlements." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer les droits de l’app par ceux d’un fichier de droits (« .entitlements »). La signature échoue si votre équipe n’autorise pas l’un de ces droits."
+          }
+        }
+      }
+    },
+    "Required" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obligatoire"
+          }
+        }
+      }
+    },
+    "Reset" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser"
+          }
+        }
+      }
+    },
+    "Reset Certificate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser le certificat"
+          }
+        }
+      }
+    },
+    "Reset the Anisette Data?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser les données Anisette ?"
+          }
+        }
+      }
+    },
+    "Reset the Certificate?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser le certificat ?"
+          }
+        }
+      }
+    },
+    "Reset the data if Apple refuses to sign in while your email and password are correct." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser les données si Apple refuse la connexion alors que votre adresse e-mail et votre mot de passe sont corrects."
+          }
+        }
+      }
+    },
+    "Reset…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser…"
+          }
+        }
+      }
+    },
+    "Restart Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrer maintenant"
+          }
+        }
+      }
+    },
+    "Restart Sideroad to use the new language." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrez Sideroad pour utiliser la nouvelle langue."
+          }
+        }
+      }
+    },
+    "Send Code by SMS" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer le code par SMS"
+          }
+        }
+      }
+    },
+    "Sending the app to the device…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi de l’app à l’appareil…"
+          }
+        }
+      }
+    },
+    "Server" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveur"
+          }
+        }
+      }
+    },
+    "Show App IDs…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les identifiants d’app…"
+          }
+        }
+      }
+    },
+    "Show in Finder" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher dans le Finder"
+          }
+        }
+      }
+    },
+    "Show the app’s Documents folder in the Files app on iOS and in the Finder on macOS." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le dossier Documents de l’app dans l’app Fichiers sous iOS et dans le Finder sous macOS."
+          }
+        }
+      }
+    },
+    "Sideroad" : {
+      "shouldTranslate" : false
+    },
+    "Sideroad couldn’t connect to Apple servers. Check your Internet connection." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sideroad n’a pas pu se connecter aux serveurs Apple. Veuillez vérifier votre connexion à Internet."
+          }
+        }
+      }
+    },
+    "Sideroad couldn’t connect to the Anisette server. Check your Internet connection and verify the server address in Settings > Advanced." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sideroad n’a pas pu se connecter au serveur Anisette. Veuillez vérifier votre connexion à Internet ainsi que l’adresse du serveur dans Réglages > Avancé."
+          }
+        }
+      }
+    },
+    "Sideroad needs to reset the certificate of this Apple Account. This breaks existing SideStore and AltStore installations." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sideroad doit réinitialiser le certificat de ce compte Apple. Les installations existantes de SideStore et d’AltStore ne fonctionneront plus."
+          }
+        }
+      }
+    },
+    "Sideroad uses your Apple Account to sign apps with its development certificate. Your sign-in information is only sent to Apple." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sideroad utilise votre compte Apple pour signer des apps avec son certificat de développement. Vos informations de connexion ne sont envoyées qu’à Apple."
+          }
+        }
+      }
+    },
+    "Sign and install an .ipa or .tipa file on this device." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signez et installez un fichier « .ipa » ou « .tipa » sur cet appareil."
+          }
+        }
+      }
+    },
+    "Sign In" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter"
+          }
+        }
+      }
+    },
+    "Sign In to Your Apple Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous à votre compte Apple"
+          }
+        }
+      }
+    },
+    "Sign the app and install it on “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signer l’app et l’installer sur « %@ »"
+          }
+        }
+      }
+    },
+    "Sign the app and save it as an .ipa file" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signer l’app et l’enregistrer dans un fichier « .ipa »"
+          }
+        }
+      }
+    },
+    "Sign with the development certificate of your Apple Account. Apps signed with a free account expire after 7 days." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signer avec le certificat de développement de votre compte Apple. Les apps signées avec un compte gratuit expirent au bout de 7 jours."
+          }
+        }
+      }
+    },
+    "Sign without a certificate, for jailbroken devices." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signer sans certificat, pour les appareils jailbreakés."
+          }
+        }
+      }
+    },
+    "Signing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signature"
+          }
+        }
+      }
+    },
+    "Signing the app…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signature de l’app…"
+          }
+        }
+      }
+    },
+    "System Language" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue du système"
+          }
+        }
+      }
+    },
+    "Team" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Équipe"
+          }
+        }
+      }
+    },
+    "Teams" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Équipes"
+          }
+        }
+      }
+    },
+    "The account could not be removed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le compte n’a pas pu être supprimé."
+          }
+        }
+      }
+    },
+    "The accounts could not be loaded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les comptes n’ont pas pu être chargés."
+          }
+        }
+      }
+    },
+    "The Anisette data could not be reset." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les données Anisette n’ont pas pu être réinitialisées."
+          }
+        }
+      }
+    },
+    "The Anisette server could not be changed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur Anisette n’a pas pu être modifié."
+          }
+        }
+      }
+    },
+    "The app could not be exported." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app n’a pas pu être exportée."
+          }
+        }
+      }
+    },
+    "The app could not be installed on “%@”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app n’a pas pu être installée sur « %@ »."
+          }
+        }
+      }
+    },
+    "The app could not be opened." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app n’a pas pu être ouverte."
+          }
+        }
+      }
+    },
+    "The App ID “%@” could not be deleted." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’identifiant d’app « %@ » n’a pas pu être supprimé."
+          }
+        }
+      }
+    },
+    "The App IDs of “%@” could not be loaded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les identifiants d’app de « %@ » n’ont pas pu être chargés."
+          }
+        }
+      }
+    },
+    "The app installed with this App ID may stop opening. Installing it again registers a new App ID." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app installée avec cet identifiant d’app risque de ne plus s’ouvrir. La réinstaller enregistre un nouvel identifiant d’app."
+          }
+        }
+      }
+    },
+    "The app is being exported. This step can’t be canceled." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app est en cours d’exportation. Cette étape ne peut pas être annulée."
+          }
+        }
+      }
+    },
+    "The app is being installed. This step can’t be canceled." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app est en cours d’installation. Cette étape ne peut pas être annulée."
+          }
+        }
+      }
+    },
+    "The Apple Account was not found." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le compte Apple est introuvable."
+          }
+        }
+      }
+    },
+    "The apps of “%@” could not be listed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les apps de « %@ » n’ont pas pu être listées."
+          }
+        }
+      }
+    },
+    "The certificate could not be exported." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat n’a pas pu être exporté."
+          }
+        }
+      }
+    },
+    "The device is no longer connected." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appareil n’est plus connecté."
+          }
+        }
+      }
+    },
+    "The device trusts this Mac." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appareil fait confiance à ce Mac."
+          }
+        }
+      }
+    },
+    "The devices of “%@” could not be loaded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les appareils de « %@ » n’ont pas pu être chargés."
+          }
+        }
+      }
+    },
+    "The entitlements file isn’t a valid property list." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de droits n’est pas une liste de propriétés valide."
+          }
+        }
+      }
+    },
+    "The next one expires on %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le prochain expire le %@."
+          }
+        }
+      }
+    },
+    "The operation stopped unexpectedly: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’opération s’est arrêtée de manière inattendue : %@"
+          }
+        }
+      }
+    },
+    "The operation was canceled." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’opération a été annulée."
+          }
+        }
+      }
+    },
+    "The pairing file could not be installed in “%@”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier d’appairage n’a pas pu être installé dans « %@ »."
+          }
+        }
+      }
+    },
+    "The team “%@ (%@)” has registered the maximum of 10 App IDs in the last 7 days." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The team “%1$@ (%2$@)” has registered the maximum of 10 App IDs in the last 7 days."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’équipe « %1$@ (%2$@) » a enregistré le maximum de 10 identifiants d’app au cours des 7 derniers jours."
+          }
+        }
+      }
+    },
+    "The team %@ has registered the maximum of 10 App IDs in the last 7 days." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’équipe %@ a enregistré le maximum de 10 identifiants d’app au cours des 7 derniers jours."
+          }
+        }
+      }
+    },
+    "The team %@ is no longer available. Choose another team." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’équipe %@ n’est plus disponible. Choisissez une autre équipe."
+          }
+        }
+      }
+    },
+    "The team could not be changed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’équipe n’a pas pu être modifiée."
+          }
+        }
+      }
+    },
+    "The teams of “%@” could not be refreshed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les équipes de « %@ » n’ont pas pu être actualisées."
+          }
+        }
+      }
+    },
+    "This app doesn’t take a pairing file." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app n’accepte pas de fichier d’appairage."
+          }
+        }
+      }
+    },
+    "This app has %lld extensions, such as widgets or share extensions. Registering them lets them work, but uses %lld App IDs instead of 1." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This app has %1$lld extensions, such as widgets or share extensions. Registering them lets them work, but uses %2$lld App IDs instead of 1."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app a %1$lld extensions, comme des widgets ou des extensions de partage. Les enregistrer leur permet de fonctionner, mais utilise %2$lld identifiants d’app au lieu d’un."
+          }
+        }
+      }
+    },
+    "This app has an extension, such as a widget or a share extension. Registering it lets it work, but uses 2 App IDs instead of 1." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app a une extension, comme un widget ou une extension de partage. L’enregistrer lui permet de fonctionner, mais utilise 2 identifiants d’app au lieu d’un."
+          }
+        }
+      }
+    },
+    "This Apple Account has no team." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte Apple n’a aucune équipe."
+          }
+        }
+      }
+    },
+    "This device has reached the limit of 3 apps installed with a free Apple Account. Delete one of them from the device, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil a atteint la limite de 3 apps installées avec un compte Apple gratuit. Veuillez en supprimer une de l’appareil puis réessayer."
+          }
+        }
+      }
+    },
+    "This Mac" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac"
+          }
+        }
+      }
+    },
+    "Trust This Mac on “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faire confiance à ce Mac sur « %@ »"
+          }
+        }
+      }
+    },
+    "Trust This Mac…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faire confiance à ce Mac…"
+          }
+        }
+      }
+    },
+    "Turn on these features in the app’s metadata, even if the app doesn’t support them. Some apps may not work correctly." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer ces fonctionnalités dans les métadonnées de l’app, même si l’app ne les prend pas en charge. Certaines apps peuvent ne pas fonctionner correctement."
+          }
+        }
+      }
+    },
+    "Tweaks" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tweaks"
+          }
+        }
+      }
+    },
+    "Tweaks are .deb, .dylib, .framework, .bundle or .appex files injected into the app." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les tweaks sont des fichiers « .deb », « .dylib », « .framework », « .bundle » ou « .appex » injectés dans l’app."
+          }
+        }
+      }
+    },
+    "Unknown Device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareil inconnu"
+          }
+        }
+      }
+    },
+    "Unlock the device, then tap Trust when it asks whether to trust this computer. Do it again if the device no longer trusts this Mac." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déverrouillez l’appareil, puis touchez Se fier lorsqu’il demande s’il faut faire confiance à cet ordinateur. Recommencez si l’appareil ne fait plus confiance à ce Mac."
+          }
+        }
+      }
+    },
+    "Use Original Icon" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser l’icône d’origine"
+          }
+        }
+      }
+    },
+    "Verify" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        }
+      }
+    },
+    "Version %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@"
+          }
+        }
+      }
+    },
+    "Waiting for the device…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de l’appareil…"
+          }
+        }
+      }
+    },
+    "When Sideroad installs an app on a device, it registers the device with Apple. Apps signed with this team, and the .ipa files exported with it, can only be installed on these devices." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsque Sideroad installe une app sur un appareil, il enregistre cet appareil auprès d’Apple. Les apps signées avec cette équipe, et les fichiers « .ipa » exportés avec elle, ne peuvent être installés que sur ces appareils."
+          }
+        }
+      }
+    },
+    "When Sideroad installs an app on a device, it registers the device with Apple. Apps signed with this team, and the .ipa files exported with it, can only be installed on these devices. Free Apple Accounts can register up to 3 devices." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsque Sideroad installe une app sur un appareil, il enregistre cet appareil auprès d’Apple. Les apps signées avec cette équipe, et les fichiers « .ipa » exportés avec elle, ne peuvent être installés que sur ces appareils. Les comptes Apple gratuits peuvent enregistrer jusqu’à 3 appareils."
+          }
+        }
+      }
+    },
+    "You couldn’t be signed in." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de vous connecter."
+          }
+        }
+      }
+    },
+    "Your team doesn’t allow the entitlement %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre équipe n’autorise pas le droit %@."
+          }
+        }
+      }
+    },
+    "Your team doesn’t allow these entitlements: %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre équipe n’autorise pas ces droits : %@."
+          }
+        }
+      }
+    },
+    "Your team has registered the maximum of 10 App IDs in the last 7 days." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre équipe a enregistré le maximum de 10 identifiants d’app au cours des 7 derniers jours."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

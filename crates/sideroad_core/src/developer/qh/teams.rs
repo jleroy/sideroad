@@ -43,11 +43,26 @@ pub struct Team {
     team_provisioning_settings: Option<TeamProvisionSettings>,
 }
 
+impl Team {
+    /// Whether it is the team of a free Apple Account: an individual team
+    /// whose only membership is the free provisioning program. (Apple's
+    /// `xcodeFreeOnly` is false for these teams.)
+    pub fn is_free(&self) -> bool {
+        self._type == "Individual"
+            && matches!(self.memberships.as_slice(), [membership] if membership
+                .name
+                .as_deref()
+                .is_some_and(|name| name.to_lowercase().contains("free")))
+    }
+}
+
 #[allow(dead_code)]
 #[derive(Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 struct Membership {
     membership_id: String,
+    /// Such as "Xcode Free Provisioning Program".
+    name: Option<String>,
     membership_product_id: String,
     status: String,
     in_ios_reset_window: Option<bool>,
