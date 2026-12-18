@@ -123,6 +123,7 @@ impl From<sideroad_core::Error> for SideroadError {
                 team_name: None,
                 next_expiration: None,
             },
+            sideroad_core::Error::CertificateResetCancelled => Self::Cancelled,
             sideroad_core::Error::AppleAuthentication(code, message) => {
                 Self::AppleAuthentication { code, message }
             }

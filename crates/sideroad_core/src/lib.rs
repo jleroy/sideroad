@@ -44,6 +44,8 @@ pub enum Error {
     AuthSrpWithMessage(i64, String),
     #[error("Apple authentication error {0}: {1}")]
     AppleAuthentication(i64, String),
+    #[error("Certificate reset cancelled")]
+    CertificateResetCancelled,
     #[error("Authentication extra step required: {0}")]
     ExtraStep(String),
     #[error("Failed to parse")]
