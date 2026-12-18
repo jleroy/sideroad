@@ -139,22 +139,6 @@ final class AppModel {
     }
 }
 
-#if DEBUG
-extension AppModel {
-    /// A model with sample devices, for previews.
-    static func preview() -> AppModel {
-        let model = AppModel()
-        model.devices = [
-            DeviceInfo(id: 1, udid: "1", name: "iPhone de Jonathan", kind: .iPhone, connection: .usb, modelIdentifier: "iPhone13,1", osVersion: "26.1"),
-            DeviceInfo(id: 2, udid: "2", name: "iPad", kind: .iPad, connection: .network, modelIdentifier: "iPad13,4", osVersion: "26.0"),
-            DeviceInfo(id: UInt32.max, udid: "3", name: "This Mac", kind: .mac, connection: .local, modelIdentifier: "", osVersion: ""),
-        ]
-        model.selectedDeviceID = "1"
-        return model
-    }
-}
-#endif
-
 /// An app opened for signing.
 struct OpenedPackage: Identifiable {
     let id = UUID()
