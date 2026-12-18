@@ -6,6 +6,8 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 
 use crate::auth::{Account, AuthenticationExtras, LoginState, PhoneNumber, VerifyBody, VerifyCode};
 
+const SMS_VERIFY_URL: &str = "https://gsa.apple.com/auth/verify/phone/securitycode";
+
 impl Account {
     pub async fn send_2fa_to_devices(&self) -> Result<LoginState, Error> {
         let headers = self.build_2fa_headers(false).await;
@@ -112,7 +114,7 @@ impl Account {
         body.security_code = Some(VerifyCode { code });
         let res = self
             .client
-            .post("https://gsa.apple.com/auth/verify/phone/securitycode")
+            .post(SMS_VERIFY_URL)
             .headers(headers)
             .json(&body)
             .send()
@@ -124,10 +126,12 @@ impl Account {
         // last code sent (unlikely it would even work), or try again later
         if !status_code.is_success() {
             let response = res.json::<serde_json::Value>().await.ok();
-            return Err(response
-                .as_ref()
-                .and_then(sms_service_error)
-                .unwrap_or(Error::Bad2faCode));
+            return Err(response.as_ref().and_then(sms_service_error).unwrap_or(
+                Error::GeneralHttpError {
+                    url: SMS_VERIFY_URL.to_string(),
+                    status: status_code.as_u16(),
+                },
+            ));
         }
 
         Ok(LoginState::NeedsLogin)

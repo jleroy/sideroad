@@ -46,8 +46,6 @@ pub enum Error {
     AppleAuthentication(i64, String),
     #[error("Authentication extra step required: {0}")]
     ExtraStep(String),
-    #[error("Bad 2FA code")]
-    Bad2faCode,
     #[error("Failed to parse")]
     Parse, // TODO: better parsing errors
     #[error("I/O error: {0}")]
