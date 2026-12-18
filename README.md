@@ -22,7 +22,6 @@ binary).
 - Install [SideStore](https://github.com/SideStore/SideStore) and
   [LiveContainer](https://github.com/LiveContainer/LiveContainer) properly, and
   generate the P12 they need.
-- Refresh installed apps automatically before they expire (beta).
 - Install pairing files in one click (iOS 17.4+). Supported apps:
   - [SideStore](https://github.com/SideStore/SideStore)
   - [LiveContainer + SideStore](https://github.com/LiveContainer/LiveContainer)
