@@ -161,6 +161,10 @@ impl Account {
         );
         gsa_headers.insert("Accept", HeaderValue::from_str("*/*").unwrap());
         gsa_headers.insert(
+            "Accept-Language",
+            HeaderValue::from_str(&crate::locale::language_tag()).unwrap(),
+        );
+        gsa_headers.insert(
             "User-Agent",
             HeaderValue::from_str(&anisette.user_agent).unwrap(),
         );

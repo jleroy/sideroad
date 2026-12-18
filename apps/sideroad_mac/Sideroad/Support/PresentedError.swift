@@ -72,6 +72,8 @@ struct PresentedError: Identifiable {
             return String(localized: "Pairing files need iOS 17.4 or later.")
         case .PairingFileNotTaken:
             return String(localized: "This app doesn’t take a pairing file.")
+        case .AppleAuthentication(_, let message):
+            return message
         case .Unexpected(let details):
             return String(localized: "The operation stopped unexpectedly: \(details)")
         case .Failed(let message):

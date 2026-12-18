@@ -1,6 +1,9 @@
 pub mod auth;
 pub mod developer;
+mod locale;
 mod utils;
+
+pub use locale::set_locale;
 
 pub use apple_codesign::{AppleCodesignError, SettingsScope, SigningSettings, UnifiedSigner};
 
@@ -39,6 +42,8 @@ pub enum Error {
     DeveloperSessionRequestFailed,
     #[error("Authentication SRP error {0}: {1}")]
     AuthSrpWithMessage(i64, String),
+    #[error("Apple authentication error {0}: {1}")]
+    AppleAuthentication(i64, String),
     #[error("Authentication extra step required: {0}")]
     ExtraStep(String),
     #[error("Bad 2FA code")]

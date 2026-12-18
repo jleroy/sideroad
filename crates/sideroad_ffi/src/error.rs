@@ -48,6 +48,10 @@ pub enum SideroadError {
     /// The app doesn't take a pairing file.
     #[error("This app does not take a pairing file.")]
     PairingFileNotTaken,
+    /// Apple refused to sign in, with a message written for the user in the
+    /// locale sent to Apple.
+    #[error("{message}")]
+    AppleAuthentication { code: i64, message: String },
     /// A background task stopped without finishing, such as after a panic.
     #[error("The operation stopped unexpectedly: {details}")]
     Unexpected { details: String },
@@ -93,6 +97,9 @@ impl From<sideroad_core::Error> for SideroadError {
                 team_name: None,
                 next_expiration: None,
             },
+            sideroad_core::Error::AppleAuthentication(code, message) => {
+                Self::AppleAuthentication { code, message }
+            }
             error => Self::failed(error),
         }
     }

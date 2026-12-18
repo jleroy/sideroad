@@ -206,6 +206,12 @@ private final class SignInModel {
                 )
                 completion(account)
             } catch SideroadError.Cancelled {
+            } catch SideroadError.AppleAuthentication(_, let message) {
+                // Apple explains its own errors: no suggestion is needed.
+                presentedError = PresentedError(
+                    title: String(localized: "You couldn’t be signed in."),
+                    message: message
+                )
             } catch {
                 presentedError = PresentedError(
                     title: String(localized: "You couldn’t be signed in."),

@@ -30,6 +30,15 @@ enum AppLanguage {
     /// Language chosen when the app opened.
     static let selectedAtLaunch = selected
 
+    /// Locale sent to Apple, such as "fr_FR", so that Apple writes its messages
+    /// in the app's language: the language of the app, with the region of the
+    /// system.
+    static var appleLocale: String {
+        let language = Bundle.main.preferredLocalizations.first { $0 != "Base" } ?? "en"
+        guard let region = Locale.current.region?.identifier else { return language }
+        return "\(language)_\(region)"
+    }
+
     /// Name of the language in itself, such as "Français".
     static func displayName(of code: String) -> String {
         let locale = Locale(identifier: code)

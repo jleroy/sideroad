@@ -123,7 +123,11 @@ impl Account {
         // TODO: 423 http code may occur, in this case we to ask for sending
         // last code sent (unlikely it would even work), or try again later
         if !status_code.is_success() {
-            return Err(Error::Bad2faCode);
+            let response = res.json::<serde_json::Value>().await.ok();
+            return Err(response
+                .as_ref()
+                .and_then(sms_service_error)
+                .unwrap_or(Error::Bad2faCode));
         }
 
         Ok(LoginState::NeedsLogin)
@@ -155,7 +159,10 @@ impl Account {
             "User-Agent",
             HeaderValue::from_str(&valid_anisette.user_agent).unwrap(),
         );
-        headers.insert("Accept-Language", HeaderValue::from_static("en-us"));
+        headers.insert(
+            "Accept-Language",
+            HeaderValue::from_str(&crate::locale::language_tag()).unwrap(),
+        );
         headers.append(
             "X-Apple-Identity-Token",
             HeaderValue::from_str(&identity_token).unwrap(),
@@ -167,4 +174,23 @@ impl Account {
 
         headers
     }
+}
+
+/// Turns the first of Apple's `serviceErrors` in a failed SMS verification,
+/// such as `{"code": "-21669", "title": "Incorrect verification code",
+/// "message": "Try entering your verification code again."}`, into an error
+/// showing the title and the message, written in the locale sent to Apple.
+fn sms_service_error(response: &serde_json::Value) -> Option<Error> {
+    let error = response.get("serviceErrors")?.get(0)?;
+    let code = error
+        .get("code")
+        .and_then(|code| code.as_str()?.parse().ok())
+        .unwrap_or(0);
+    let message = ["title", "message"]
+        .iter()
+        .filter_map(|key| error.get(key)?.as_str())
+        .filter(|text| !text.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+    (!message.is_empty()).then_some(Error::AppleAuthentication(code, message))
 }

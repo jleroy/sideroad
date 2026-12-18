@@ -181,7 +181,10 @@ impl DeveloperSession {
 
     // TODO: this can be deduplicated as well, for reuse in `fn build_2fa_headers`
     async fn insert_identity_headers(&self, headers: &mut HeaderMap) {
-        headers.insert("Accept-Language", HeaderValue::from_static("en-us"));
+        headers.insert(
+            "Accept-Language",
+            HeaderValue::from_str(&crate::locale::language_tag()).unwrap(),
+        );
         headers.insert("User-Agent", HeaderValue::from_static("Xcode"));
         headers.insert(
             "X-Apple-I-Identity-Id",
