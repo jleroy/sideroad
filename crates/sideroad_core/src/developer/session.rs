@@ -95,7 +95,7 @@ impl DeveloperSession {
         headers.insert("Content-Type", HeaderValue::from_static("text/x-xml-plist"));
         headers.insert("Accept", HeaderValue::from_static("text/x-xml-plist"));
         self.insert_identity_headers(&mut headers).await;
-        self.insert_anisette_headers(&mut headers).await;
+        self.insert_anisette_headers(&mut headers).await?;
 
         let mut body = body.unwrap_or_default();
         body.insert(
@@ -149,7 +149,7 @@ impl DeveloperSession {
         if let Some(RequestType::Get) = request_type {
             headers.insert("X-HTTP-Method-Override", HeaderValue::from_static("GET"));
         }
-        self.insert_anisette_headers(&mut headers).await;
+        self.insert_anisette_headers(&mut headers).await?;
 
         let mut request_builder = match request_type {
             Some(RequestType::Patch) => self.client.patch(url).headers(headers.clone()),
@@ -196,8 +196,8 @@ impl DeveloperSession {
         );
     }
 
-    async fn insert_anisette_headers(&self, headers: &mut HeaderMap) {
-        let valid_anisette = self.get_anisette().await;
+    async fn insert_anisette_headers(&self, headers: &mut HeaderMap) -> Result<(), Error> {
+        let valid_anisette = self.get_anisette().await?;
         for (k, v) in valid_anisette.generate_headers(false, true, true) {
             headers.insert(
                 HeaderName::from_bytes(k.as_bytes()).unwrap(),
@@ -207,15 +207,16 @@ impl DeveloperSession {
         if let Ok(locale) = valid_anisette.get_header("x-apple-locale") {
             headers.insert("X-Apple-Locale", HeaderValue::from_str(&locale).unwrap());
         }
+        Ok(())
     }
 
     // TODO: deduplicate?
-    pub async fn get_anisette(&self) -> AnisetteData {
+    pub async fn get_anisette(&self) -> Result<AnisetteData, Error> {
         let mut locked = self.anisette.lock().await;
         if locked.needs_refresh() {
-            *locked = locked.refresh().await.unwrap();
+            *locked = locked.refresh().await?;
         }
-        locked.clone()
+        Ok(locked.clone())
     }
 }
 
