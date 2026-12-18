@@ -312,7 +312,7 @@ private struct SigningForm: View {
         let titles = ForcedFeature.allCases
             .filter { session.options[keyPath: $0.keyPath] }
             .map { String(localized: $0.title) }
-        return titles.isEmpty ? String(localized: "None") : titles.formatted(.list(type: .and, width: .narrow))
+        return titles.isEmpty ? String(localized: "None (Features)", defaultValue: "None", comment: "No forced feature.") : titles.formatted(.list(type: .and, width: .narrow))
     }
 
     /// What registering the app extensions does, and how many App IDs the
@@ -424,7 +424,7 @@ private struct TeamPicker: View {
     var body: some View {
         Picker(selection: selection) {
             if accounts.accounts.isEmpty {
-                Text("None").tag(Choice?.none)
+                Text(String(localized: "None (Team)", defaultValue: "None", comment: "No team to sign with.")).tag(Choice?.none)
             }
             ForEach(accounts.accounts, id: \.email) { account in
                 Section(account.email) {
