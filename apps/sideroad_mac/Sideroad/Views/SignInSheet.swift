@@ -222,7 +222,7 @@ private final class SignInModel {
                 presentedError = PresentedError(
                     title: String(localized: "You couldn’t be signed in."),
                     error: error,
-                    suggestion: String(localized: "If your email and password are correct, reset the anisette data in Settings > Advanced, then try again.")
+                    suggestion: String(localized: "If your email and password are correct, reset the Anisette data in Settings > Advanced, then try again.")
                 )
             }
         }

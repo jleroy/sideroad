@@ -342,7 +342,7 @@ private struct AdvancedSettings: View {
             } header: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Anisette")
-                    Text("Apple requires anisette data to identify the device that signs in. Sideroad gets it from an anisette server, which receives a random identifier for this Mac and your IP address, but never your Apple Account information.")
+                    Text("Apple requires Anisette data to identify the device that signs in. Sideroad gets it from an Anisette server, which receives a random identifier for this Mac and your IP address, but never your Apple Account information.")
                         .font(.callout)
                         .fontWeight(.regular)
                         .foregroundStyle(.secondary)

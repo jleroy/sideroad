@@ -268,7 +268,7 @@ final class AccountsModel {
             return true
         } catch {
             presentedError = PresentedError(
-                title: String(localized: "The anisette server could not be changed."),
+                title: String(localized: "The Anisette server could not be changed."),
                 error: error
             )
             return false
@@ -276,7 +276,7 @@ final class AccountsModel {
     }
 
     func resetAnisetteData() {
-        perform(String(localized: "The anisette data could not be reset.")) {
+        perform(String(localized: "The Anisette data could not be reset.")) {
             try Sideroad.resetAnisetteData()
         }
     }

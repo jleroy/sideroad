@@ -302,12 +302,12 @@
         }
       }
     },
-    "Apple requires anisette data to identify the device that signs in. Sideroad gets it from an anisette server, which receives a random identifier for this Mac and your IP address, but never your Apple Account information." : {
+    "Apple requires Anisette data to identify the device that signs in. Sideroad gets it from an Anisette server, which receives a random identifier for this Mac and your IP address, but never your Apple Account information." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple exige des données anisette pour identifier l’appareil qui se connecte. Sideroad les obtient auprès d’un serveur anisette, qui reçoit un identifiant aléatoire pour ce Mac et votre adresse IP, mais jamais les informations de votre compte Apple."
+            "value" : "Apple exige des données Anisette pour identifier l’appareil qui se connecte. Sideroad les obtient auprès d’un serveur Anisette, qui reçoit un identifiant aléatoire pour ce Mac et votre adresse IP, mais jamais les informations de votre compte Apple."
           }
         }
       }
@@ -912,12 +912,12 @@
         }
       }
     },
-    "If your email and password are correct, reset the anisette data in Settings > Advanced, then try again." : {
+    "If your email and password are correct, reset the Anisette data in Settings > Advanced, then try again." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si votre adresse e-mail et votre mot de passe sont corrects, réinitialisez les données anisette dans Réglages > Avancé, puis réessayez."
+            "value" : "Si votre adresse e-mail et votre mot de passe sont corrects, réinitialisez les données Anisette dans Réglages > Avancé, puis réessayez."
           }
         }
       }
@@ -1407,7 +1407,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réinitialiser les données anisette ?"
+            "value" : "Réinitialiser les données Anisette ?"
           }
         }
       }
@@ -1705,22 +1705,22 @@
         }
       }
     },
-    "The anisette data could not be reset." : {
+    "The Anisette data could not be reset." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les données anisette n’ont pas pu être réinitialisées."
+            "value" : "Les données Anisette n’ont pas pu être réinitialisées."
           }
         }
       }
     },
-    "The anisette server could not be changed." : {
+    "The Anisette server could not be changed." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le serveur anisette n’a pas pu être modifié."
+            "value" : "Le serveur Anisette n’a pas pu être modifié."
           }
         }
       }
