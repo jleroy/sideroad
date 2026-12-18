@@ -193,10 +193,7 @@ async fn install(
             signer
                 .modify_bundle(&bundle, &Some(team_id.clone()))
                 .await?;
-            if let Err(error) = signer
-                .register_bundle(&bundle, &session, &team_id, false)
-                .await
-            {
+            if let Err(error) = signer.register_bundle(&bundle, &session, &team_id).await {
                 return Err(match SideroadError::from(error) {
                     SideroadError::AppIdLimitReached { .. } => {
                         accounts::app_id_limit_reached(&account, &session, &team_id).await

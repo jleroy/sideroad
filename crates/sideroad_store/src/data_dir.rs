@@ -4,7 +4,7 @@ use std::{env, fs, path::PathBuf};
 const DATA_DIR_NAME: &str = "Sideroad";
 
 /// Returns the directory holding the data shared by the app and the CLI
-/// (accounts, keys, certificates, apps to refresh…), creating it if needed.
+/// (accounts, keys, certificates…), creating it if needed.
 pub fn get_data_path() -> PathBuf {
     let dir = PathBuf::from(env::var("HOME").expect("HOME is not set"))
         .join("Library")

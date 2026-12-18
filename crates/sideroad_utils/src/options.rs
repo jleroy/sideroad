@@ -24,8 +24,6 @@ pub struct SignerOptions {
     pub tweaks: Option<Vec<PathBuf>>,
     /// App type.
     pub app: SignerApp,
-    /// Apply autorefresh
-    pub refresh: bool,
 }
 
 impl Default for SignerOptions {
@@ -42,7 +40,6 @@ impl Default for SignerOptions {
             install_mode: SignerInstallMode::default(),
             tweaks: None,
             app: SignerApp::Default,
-            refresh: false,
         }
     }
 }
@@ -69,7 +66,6 @@ impl SignerOptions {
 pub struct SignerFeatures {
     pub support_minimum_os_version: bool,
     pub support_file_sharing: bool,
-    pub support_ipad_fullscreen: bool,
     pub support_game_mode: bool,
     pub support_pro_motion: bool,
     pub support_liquid_glass: bool,

@@ -5,16 +5,12 @@ use serde::{Deserialize, Serialize};
 
 use sideroad_core::Error;
 
-use crate::{GsaAccount, GsaTeam, RefreshDevice};
+use crate::{GsaAccount, GsaTeam};
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
 pub struct AccountStore {
     selected_account: Option<String>,      // Email
     accounts: HashMap<String, GsaAccount>, // Email -> GsaAccount
-    #[serde(default)]
-    refreshes: HashMap<String, RefreshDevice>, // UDID -> RefreshDevice (apps?)
-    #[serde(default)]
-    locale: Option<String>, // None = system locale
     #[serde(skip)]
     path: Option<PathBuf>,
 }
@@ -140,15 +136,6 @@ impl AccountStore {
         }
     }
 
-    pub fn locale(&self) -> Option<&str> {
-        self.locale.as_deref()
-    }
-
-    pub fn set_locale_sync(&mut self, locale: Option<String>) -> Result<(), Error> {
-        self.locale = locale;
-        self.save_sync()
-    }
-
     pub async fn accounts_add_from_session(
         &mut self,
         email: String,
@@ -203,39 +190,5 @@ impl AccountStore {
         } else {
             Err(Error::Parse)
         }
-    }
-
-    pub fn refreshes(&self) -> &HashMap<String, RefreshDevice> {
-        &self.refreshes
-    }
-
-    pub fn get_refresh_device(&self, udid: &str) -> Option<&RefreshDevice> {
-        self.refreshes.get(udid)
-    }
-
-    pub async fn add_or_update_refresh_device(
-        &mut self,
-        device: RefreshDevice,
-    ) -> Result<(), Error> {
-        self.refreshes.insert(device.udid.clone(), device);
-        self.save().await
-    }
-
-    pub fn add_or_update_refresh_device_sync(
-        &mut self,
-        device: RefreshDevice,
-    ) -> Result<(), Error> {
-        self.refreshes.insert(device.udid.clone(), device);
-        self.save_sync()
-    }
-
-    pub async fn remove_refresh_device(&mut self, udid: &str) -> Result<(), Error> {
-        self.refreshes.remove(udid);
-        self.save().await
-    }
-
-    pub fn remove_refresh_device_sync(&mut self, udid: &str) -> Result<(), Error> {
-        self.refreshes.remove(udid);
-        self.save_sync()
     }
 }

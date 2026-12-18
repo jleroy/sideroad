@@ -4219,7 +4219,6 @@ version = "1.0.0"
 name = "sideroad_store"
 version = "1.0.0"
 dependencies = [
- "chrono",
  "serde",
  "serde_json",
  "sideroad_core",

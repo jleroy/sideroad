@@ -58,10 +58,6 @@ impl Signer {
             bundle.set_info_plist_key("UISupportsDocumentBrowser", true)?;
         }
 
-        if self.options.features.support_ipad_fullscreen {
-            bundle.set_info_plist_key("UIRequiresFullScreen", true)?;
-        }
-
         if self.options.features.support_game_mode {
             // iOS 18.6 and later; `GCSupportsGameMode` for iOS 18.0 to 18.5.
             bundle.set_info_plist_key("LSSupportsGameMode", true)?;
@@ -233,7 +229,6 @@ impl Signer {
         bundle: &Bundle,
         session: &DeveloperSession,
         team_id: &String,
-        is_refresh: bool,
     ) -> Result<(), Error> {
         if self.options.mode != SignerMode::Pem {
             return Ok(());
@@ -302,11 +297,7 @@ impl Signer {
                         if !group.starts_with("group.") {
                             continue;
                         }
-                        let mut group_name = format!("{group}.{team_id}");
-
-                        if is_refresh {
-                            group_name = group.clone();
-                        }
+                        let group_name = format!("{group}.{team_id}");
                         let group_id = session
                             .qh_ensure_app_group(&team_id, &group_name, &group_name)
                             .await?;
@@ -327,20 +318,18 @@ impl Signer {
                         app_group_ids.push(default_group_id.application_group);
                     }
 
-                    if !is_refresh {
-                        if signer_settings.app == SignerApp::SideStore
-                            || signer_settings.app == SignerApp::AltStore
-                        {
-                            bundle.set_info_plist_key(
-                                "ALTAppGroups",
-                                Value::Array(
-                                    app_groups
-                                        .iter()
-                                        .map(|s| Value::String(format!("{s}.{team_id}")))
-                                        .collect(),
-                                ),
-                            )?;
-                        }
+                    if signer_settings.app == SignerApp::SideStore
+                        || signer_settings.app == SignerApp::AltStore
+                    {
+                        bundle.set_info_plist_key(
+                            "ALTAppGroups",
+                            Value::Array(
+                                app_groups
+                                    .iter()
+                                    .map(|s| Value::String(format!("{s}.{team_id}")))
+                                    .collect(),
+                            ),
+                        )?;
                     }
 
                     session
