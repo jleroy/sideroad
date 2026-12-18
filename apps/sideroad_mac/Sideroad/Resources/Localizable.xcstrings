@@ -252,6 +252,16 @@
         }
       }
     },
+    "An app’s extension installed on the device already uses this bundle identifier. Choose another one in “Edit…”, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une extension d’app installée sur l’appareil utilise déjà cet identifiant de paquet. Veuillez en choisir un autre dans « Modifier… » puis réessayer."
+          }
+        }
+      }
+    },
     "Anisette" : {
       "localizations" : {
         "fr" : {
@@ -1515,6 +1525,26 @@
     "Sideroad" : {
       "shouldTranslate" : false
     },
+    "Sideroad couldn’t connect to Apple servers. Check your Internet connection." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sideroad n’a pas pu se connecter aux serveurs Apple. Veuillez vérifier votre connexion à Internet."
+          }
+        }
+      }
+    },
+    "Sideroad couldn’t connect to the Anisette server. Check your Internet connection and verify the server address in Settings > Advanced." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sideroad n’a pas pu se connecter au serveur Anisette. Veuillez vérifier votre connexion à Internet ainsi que l’adresse du serveur dans Réglages > Avancé."
+          }
+        }
+      }
+    },
     "Sideroad needs to reset the certificate of this Apple Account. This breaks existing SideStore and AltStore installations." : {
       "localizations" : {
         "fr" : {
@@ -1983,6 +2013,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce compte Apple n’a aucune équipe."
+          }
+        }
+      }
+    },
+    "This device has reached the limit of 3 apps installed with a free Apple Account. Delete one of them from the device, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil a atteint la limite de 3 apps installées avec un compte Apple gratuit. Veuillez en supprimer une de l’appareil puis réessayer."
           }
         }
       }

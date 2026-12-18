@@ -74,6 +74,14 @@ struct PresentedError: Identifiable {
             return String(localized: "This app doesn’t take a pairing file.")
         case .AppleAuthentication(_, let message):
             return message
+        case .AnisetteServerUnreachable:
+            return String(localized: "Sideroad couldn’t connect to the Anisette server. Check your Internet connection and verify the server address in Settings > Advanced.")
+        case .AppleServersUnreachable:
+            return String(localized: "Sideroad couldn’t connect to Apple servers. Check your Internet connection.")
+        case .FreeAppLimitReached:
+            return String(localized: "This device has reached the limit of 3 apps installed with a free Apple Account. Delete one of them from the device, then try again.")
+        case .BundleIdentifierConflict:
+            return String(localized: "An app’s extension installed on the device already uses this bundle identifier. Choose another one in “Edit…”, then try again.")
         case .Unexpected(let details):
             return String(localized: "The operation stopped unexpectedly: \(details)")
         case .Failed(let message):

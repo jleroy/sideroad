@@ -212,6 +212,12 @@ private final class SignInModel {
                     title: String(localized: "You couldn’t be signed in."),
                     message: message
                 )
+            } catch let error as SideroadError where error == .AnisetteServerUnreachable || error == .AppleServersUnreachable {
+                // The message already says what to check.
+                presentedError = PresentedError(
+                    title: String(localized: "You couldn’t be signed in."),
+                    error: error
+                )
             } catch {
                 presentedError = PresentedError(
                     title: String(localized: "You couldn’t be signed in."),

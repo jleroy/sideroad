@@ -94,3 +94,16 @@ pub fn client() -> Result<reqwest::Client, Error> {
 
     Ok(client)
 }
+
+impl Error {
+    /// Whether a server couldn't be reached: no network, unknown host, refused
+    /// connection or timeout.
+    pub fn is_connection_failure(&self) -> bool {
+        let error = match self {
+            Error::Reqwest(error) => error,
+            Error::Anisette(omnisette::AnisetteError::ReqwestError(error)) => error,
+            _ => return false,
+        };
+        error.is_connect() || error.is_timeout()
+    }
+}

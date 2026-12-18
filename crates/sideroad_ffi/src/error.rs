@@ -52,6 +52,20 @@ pub enum SideroadError {
     /// locale sent to Apple.
     #[error("{message}")]
     AppleAuthentication { code: i64, message: String },
+    /// The Anisette server couldn't be reached.
+    #[error("Sideroad couldn't connect to the Anisette server.")]
+    AnisetteServerUnreachable,
+    /// Apple servers couldn't be reached.
+    #[error("Sideroad couldn't connect to Apple servers.")]
+    AppleServersUnreachable,
+    /// The device has the maximum of 3 apps installed with a free Apple
+    /// Account.
+    #[error("This device has reached the limit of 3 apps installed with a free Apple Account.")]
+    FreeAppLimitReached,
+    /// An app extension installed on the device already uses the bundle
+    /// identifier of the app.
+    #[error("An app's extension installed on the device already uses this bundle identifier.")]
+    BundleIdentifierConflict,
     /// A background task stopped without finishing, such as after a panic.
     #[error("The operation stopped unexpectedly: {details}")]
     Unexpected { details: String },
@@ -78,6 +92,18 @@ impl From<sideroad_utils::Error> for SideroadError {
     fn from(error: sideroad_utils::Error) -> Self {
         match error {
             sideroad_utils::Error::Core(error) => error.into(),
+            sideroad_utils::Error::Idevice(
+                idevice::IdeviceError::ApplicationVerificationFailed(message),
+            ) if message
+                .contains("maximum number of installed apps using a free developer profile") =>
+            {
+                Self::FreeAppLimitReached
+            }
+            sideroad_utils::Error::Idevice(idevice::IdeviceError::UnknownErrorType(message))
+                if message.starts_with("BundleIDConflictWithOtherIdentifier") =>
+            {
+                Self::BundleIdentifierConflict
+            }
             sideroad_utils::Error::InvalidEntitlements => Self::InvalidEntitlements,
             sideroad_utils::Error::EntitlementsNotAllowed(entitlements) => {
                 Self::EntitlementsNotAllowed { entitlements }
@@ -100,6 +126,10 @@ impl From<sideroad_core::Error> for SideroadError {
             sideroad_core::Error::AppleAuthentication(code, message) => {
                 Self::AppleAuthentication { code, message }
             }
+            sideroad_core::Error::Anisette(_) if error.is_connection_failure() => {
+                Self::AnisetteServerUnreachable
+            }
+            error if error.is_connection_failure() => Self::AppleServersUnreachable,
             error => Self::failed(error),
         }
     }
