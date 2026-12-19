@@ -74,6 +74,16 @@
         }
       }
     },
+    "Loading Failed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec du chargement"
+          }
+        }
+      }
+    },
     "No Certificates" : {
       "localizations" : {
         "fr" : {
