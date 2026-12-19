@@ -17,10 +17,10 @@ use x509_certificate::{CapturedX509Certificate, X509Certificate};
 
 use crate::{
     Error,
-    developer::{DeveloperSession, qh::certs::Cert},
+    developer::{DeveloperSession, v1::certs::Certificate},
 };
 
-pub(crate) const MACHINE_NAME: &str = "AltStore";
+pub(crate) const MACHINE_NAME: &str = "Sideroad";
 
 pub struct CertificateIdentity {
     pub cert: Option<CapturedX509Certificate>,
@@ -59,7 +59,6 @@ impl CertificateIdentity {
         machine_name: Option<String>,
         team_id: &String,
         is_export: bool,
-        on_certificate_reset: Option<&mut dyn FnMut() -> bool>,
     ) -> Result<Self, Error> {
         let machine_name = machine_name.unwrap_or_else(|| MACHINE_NAME.to_string());
 
@@ -77,7 +76,7 @@ impl CertificateIdentity {
         // To same some unnecessary requests, we're going to list our certificates first here
         // then pass them into the necessary functions that need it, if the functions absolutely
         // need to request certificates (after submitting a CSR, for example), they can do so
-        let certs = session.qh_list_certs(&team_id).await?.certificates;
+        let certs = session.v1_list_certs(&team_id).await?;
 
         // Only the key will be written to disk, certificate can just be gotten via the request
         // request we've made, by trying to match our public key with the requests public key
@@ -85,17 +84,11 @@ impl CertificateIdentity {
             let key_string = fs::read_to_string(&key_path)?;
             let priv_key = RsaPrivateKey::from_pkcs8_pem(&key_string)?;
 
-            if let Some(certificate) = identity
-                .find_certificate(certs.clone(), &priv_key, &machine_name)
-                .await?
-            {
+            if let Some(certificate) = identity.find_certificate(certs.clone(), &priv_key).await? {
                 let cert_pem = encode_string(
                     "CERTIFICATE",
                     LineEnding::LF,
-                    certificate
-                        .cert_content
-                        .ok_or(Error::CertificatePemMissing)?
-                        .as_ref(),
+                    &certificate.content().ok_or(Error::CertificatePemMissing)?,
                 )
                 .unwrap();
                 let key_pem = priv_key.to_pkcs8_pem(Default::default())?.to_string();
@@ -103,22 +96,13 @@ impl CertificateIdentity {
                 [cert_pem.into_bytes(), key_pem.into_bytes()]
             } else {
                 let (certificate, priv_key) = identity
-                    .request_new_certificate(
-                        session,
-                        team_id,
-                        &machine_name,
-                        certs,
-                        on_certificate_reset,
-                    )
+                    .request_new_certificate(session, team_id, &machine_name)
                     .await?;
 
                 let cert_pem = encode_string(
                     "CERTIFICATE",
                     LineEnding::LF,
-                    certificate
-                        .cert_content
-                        .ok_or(Error::CertificatePemMissing)?
-                        .as_ref(),
+                    &certificate.content().ok_or(Error::CertificatePemMissing)?,
                 )
                 .unwrap();
                 let key_pem = priv_key.to_pkcs8_pem(Default::default())?.to_string();
@@ -129,20 +113,12 @@ impl CertificateIdentity {
             }
         } else {
             let (cert, priv_key) = identity
-                .request_new_certificate(
-                    session,
-                    team_id,
-                    &machine_name,
-                    certs,
-                    on_certificate_reset,
-                )
+                .request_new_certificate(session, team_id, &machine_name)
                 .await?;
             let cert_pem = encode_string(
                 "CERTIFICATE",
                 LineEnding::LF,
-                cert.cert_content
-                    .ok_or(Error::CertificatePemMissing)?
-                    .as_ref(),
+                &cert.content().ok_or(Error::CertificatePemMissing)?,
             )
             .unwrap();
             let key_pem = priv_key.to_pkcs8_pem(Default::default())?.to_string();
@@ -249,26 +225,37 @@ impl CertificateIdentity {
 impl CertificateIdentity {
     async fn find_certificate(
         &mut self,
-        certs: Vec<Cert>,
+        certs: Vec<Certificate>,
         priv_key: &RsaPrivateKey,
-        machine_name: &str,
-    ) -> Result<Option<Cert>, Error> {
+    ) -> Result<Option<Certificate>, Error> {
+        // Found by its public key only: the machine name changes with the
+        // name of the Mac, and older certificates were named "AltStore".
+        let Some(cert) = Self::certificate_with_key(certs, priv_key)? else {
+            return Ok(None);
+        };
+
+        // We need to save the machine_id for our P12
+        if let Some(ref machine_id) = cert.attributes.machine_id {
+            self.set_machine_id(machine_id.clone());
+        }
+
+        self.set_serial_number(cert.attributes.serial_number.clone());
+
+        Ok(Some(cert))
+    }
+
+    /// The certificate whose public key matches the private key.
+    fn certificate_with_key(
+        certs: Vec<Certificate>,
+        priv_key: &RsaPrivateKey,
+    ) -> Result<Option<Certificate>, Error> {
         let pub_key_der_obj = priv_key.to_public_key().to_pkcs1_der()?.as_bytes().to_vec();
 
         for cert in certs {
-            if cert.machine_name.as_deref() == Some(machine_name) {
-                if let Some(cert_content) = &cert.cert_content {
-                    let parsed_cert = X509Certificate::from_der(&cert_content)?;
-                    if pub_key_der_obj == parsed_cert.public_key_data().as_ref() {
-                        // We need to save the machine_id for our P12
-                        if let Some(ref machine_id) = cert.machine_id {
-                            self.set_machine_id(machine_id.clone());
-                        }
-
-                        self.set_serial_number(cert.serial_number.clone());
-
-                        return Ok(Some(cert));
-                    }
+            if let Some(cert_content) = &cert.content() {
+                let parsed_cert = X509Certificate::from_der(&cert_content)?;
+                if pub_key_der_obj == parsed_cert.public_key_data().as_ref() {
+                    return Ok(Some(cert));
                 }
             }
         }
@@ -276,14 +263,28 @@ impl CertificateIdentity {
         Ok(None)
     }
 
+    /// Identifier of the certificate whose private key Sideroad keeps on
+    /// this Mac for the team, if it is among `certs`.
+    pub fn local_certificate_id(
+        config_path: PathBuf,
+        team_id: &String,
+        certs: &[Certificate],
+    ) -> Option<String> {
+        let key_path = config_path.join("keys").join(team_id).join("key.pem");
+        let key_string = fs::read_to_string(key_path).ok()?;
+        let priv_key = RsaPrivateKey::from_pkcs8_pem(&key_string).ok()?;
+        Self::certificate_with_key(certs.to_vec(), &priv_key)
+            .ok()
+            .flatten()
+            .map(|cert| cert.id)
+    }
+
     async fn request_new_certificate(
         &mut self,
         session: &DeveloperSession,
         team_id: &String,
         machine_name: &String,
-        certs: Vec<Cert>,
-        mut on_certificate_reset: Option<&mut dyn FnMut() -> bool>,
-    ) -> Result<(Cert, RsaPrivateKey), Error> {
+    ) -> Result<(Certificate, RsaPrivateKey), Error> {
         let priv_key = RsaPrivateKey::new(&mut OsRng, 2048)?;
         let priv_key_der = priv_key.to_pkcs8_der()?;
         let priv_key_pair = KeyPair::from_der(priv_key_der.as_bytes())?;
@@ -301,79 +302,29 @@ impl CertificateIdentity {
 
         let cert_csr = rcgen::Certificate::from_params(params)?.serialize_request_pem()?;
 
-        let cert_serial_numbers = certs
-            .iter()
-            .map(|c| c.serial_number.clone())
-            .collect::<Vec<_>>();
-        let mut warned_about_reset = false;
-
-        // When we submit a CSR theres a high chance of it failing, at least
-        // on free developer accounts, we put it in a loop so whenever it does
-        // fail, we also look through all of our existing certificates through
-        // the api until we have a success on a single revokage, then we can
-        // successfully submit our csr, but if we just cannot at all, return
-        // an error
-        let cert_id = loop {
-            match session
-                .qh_submit_cert_csr(&team_id, cert_csr.clone(), machine_name)
-                .await
-            {
-                Ok(id) => break id,
-                Err(e) => {
-                    // 7460 is for too many certificates (I think)
-                    if matches!(&e, Error::DeveloperApi { result_code, .. } if *result_code == 7460)
-                    {
-                        if !warned_about_reset {
-                            if let Some(callback) = on_certificate_reset.as_deref_mut() {
-                                if !callback() {
-                                    return Err(Error::CertificateResetCancelled);
-                                }
-                            }
-                            warned_about_reset = true;
-                        }
-
-                        // Try to revoke certificates from the candidate list
-                        let mut revoked_any = false;
-                        for cid in &cert_serial_numbers {
-                            if session.qh_revoke_cert(&team_id, cid).await.is_ok() {
-                                log::warn!("Revoked certificate with serial number {}", cid);
-                                revoked_any = true;
-                                break;
-                            }
-                        }
-
-                        if revoked_any {
-                            continue;
-                        } else {
-                            return Err(Error::Certificate(
-                                "Too many certificates and failed to revoke any".into(),
-                            ));
-                        }
-                    }
-
-                    return Err(e);
-                }
+        // Apple limits the number of development certificates. Revoking one
+        // could break the apps signed with it, or the tools using it (Xcode,
+        // other team members…): the user chooses which one in the settings.
+        let certificate = match session
+            .v1_submit_cert_csr(&team_id, cert_csr, machine_name)
+            .await
+        {
+            Ok(certificate) => certificate,
+            // 7460 is for too many certificates (I think)
+            Err(Error::DeveloperApi { result_code, .. }) if result_code == 7460 => {
+                return Err(Error::CertificateLimitReached);
             }
-        }
-        .cert_request;
+            Err(e) => return Err(e),
+        };
 
         // We need to save the machine_id for our P12
-        if let Some(ref machine_id) = cert_id.machine_id {
+        if let Some(ref machine_id) = certificate.attributes.machine_id {
             self.set_machine_id(machine_id.clone());
         }
 
-        self.set_serial_number(cert_id.serial_num.clone());
+        self.set_serial_number(certificate.attributes.serial_number.clone());
 
-        // We request again, and hope this has our new certificate
-        // ready.... if not then woops... thats too bad isnt it
-        let certs = session
-            .qh_list_certs(&team_id)
-            .await?
-            .certificates
-            .into_iter()
-            .find(|c| c.certificate_id == cert_id.certificate_id);
-
-        Ok((certs.ok_or(Error::CertificatePemMissing)?, priv_key))
+        Ok((certificate, priv_key))
     }
 }
 

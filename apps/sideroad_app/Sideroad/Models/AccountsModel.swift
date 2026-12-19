@@ -20,9 +20,6 @@ final class AccountsModel {
 
     /// Team whose certificate is being exported.
     private(set) var exportingTeamID: String?
-    /// Whether the certificate reset alert is shown.
-    var isCertificateResetPresented = false
-    private var certificateResetContinuation: CheckedContinuation<Bool, Never>?
 
     var presentedError: PresentedError?
 
@@ -107,12 +104,12 @@ final class AccountsModel {
         }
     }
 
-    // MARK: App IDs and devices
+    // MARK: App IDs, devices and certificates
 
     /// List of a team shown in a sheet of the settings.
     struct TeamList: Identifiable {
         enum Kind {
-            case appIDs, devices
+            case appIDs, devices, certificates
         }
 
         let kind: Kind
@@ -127,13 +124,13 @@ final class AccountsModel {
     /// Sheet shown in the settings, which then presents the errors itself.
     var presentedTeamList: TeamList?
 
-    /// Shows the App IDs of the team used for signing in the settings.
-    func showSigningAppIDs() {
+    /// Shows a list of the team used for signing in the settings.
+    func showSigningTeamList(_ kind: TeamList.Kind) {
         guard let account = signingAccount else { return }
         selectedEmail = account.email
         let teamID = teamID(of: account)
         if let team = account.teams.first(where: { $0.id == teamID }) {
-            presentedTeamList = TeamList(kind: .appIDs, team: team, account: account)
+            presentedTeamList = TeamList(kind: kind, team: team, account: account)
         }
     }
 
@@ -201,7 +198,44 @@ final class AccountsModel {
         }
     }
 
-    // MARK: Certificate
+    // MARK: Certificates
+
+    /// Development certificates of each team, by `teamKey`; `nil` until
+    /// loaded.
+    private(set) var certificates: [String: [CertificateInfo]] = [:]
+    private(set) var loadingCertificates: Set<String> = []
+
+    /// Asks Apple for the development certificates of the team, unless they
+    /// are loaded and `reload` is false.
+    func loadCertificates(of team: TeamInfo, account: AccountInfo, reload: Bool = false) async {
+        let key = teamKey(team, of: account)
+        guard reload || certificates[key] == nil, !loadingCertificates.contains(key) else { return }
+        loadingCertificates.insert(key)
+        defer { loadingCertificates.remove(key) }
+        do {
+            certificates[key] = try await Sideroad.certificates(email: account.email, teamId: team.id)
+        } catch {
+            presentedError = PresentedError(
+                title: String(localized: "The certificates of “\(team.name)” could not be loaded."),
+                error: error
+            )
+        }
+    }
+
+    func revokeCertificate(_ certificate: CertificateInfo, of team: TeamInfo, account: AccountInfo) async {
+        let key = teamKey(team, of: account)
+        loadingCertificates.insert(key)
+        do {
+            try await Sideroad.revokeCertificate(email: account.email, teamId: team.id, id: certificate.id)
+        } catch {
+            presentedError = PresentedError(
+                title: String(localized: "The certificate could not be revoked."),
+                error: error
+            )
+        }
+        loadingCertificates.remove(key)
+        await loadCertificates(of: team, account: account, reload: true)
+    }
 
     /// Asks where to save the certificate of the team, then exports it.
     func exportCertificate(of team: TeamInfo, account: AccountInfo) {
@@ -223,13 +257,16 @@ final class AccountsModel {
             exportingTeamID = team.id
             defer { exportingTeamID = nil }
             do {
-                let data = try await Sideroad.exportCertificate(
-                    email: account.email,
-                    teamId: team.id,
-                    confirmation: CertificateResetPrompt(model: self)
-                )
+                let data = try await Sideroad.exportCertificate(email: account.email, teamId: team.id)
                 try data.write(to: destination)
             } catch SideroadError.Cancelled {
+            } catch SideroadError.CertificateLimitReached(let teamID, let teamName) {
+                // The certificates sheet shows the error.
+                presentedTeamList = TeamList(kind: .certificates, team: team, account: account)
+                presentedError = PresentedError(
+                    title: String(localized: "The certificate could not be exported."),
+                    error: SideroadError.CertificateLimitReached(teamId: teamID, teamName: teamName)
+                )
             } catch {
                 presentedError = PresentedError(
                     title: String(localized: "The certificate could not be exported."),
@@ -237,20 +274,6 @@ final class AccountsModel {
                 )
             }
         }
-    }
-
-    fileprivate func confirmCertificateReset() async -> Bool {
-        await withCheckedContinuation { continuation in
-            certificateResetContinuation = continuation
-            isCertificateResetPresented = true
-        }
-    }
-
-    /// Answers the certificate reset alert.
-    func answerCertificateReset(_ reset: Bool) {
-        isCertificateResetPresented = false
-        certificateResetContinuation?.resume(returning: reset)
-        certificateResetContinuation = nil
     }
 
     // MARK: Anisette
@@ -289,17 +312,5 @@ final class AccountsModel {
             presentedError = PresentedError(title: failureTitle, error: error)
         }
         reload()
-    }
-}
-
-private final class CertificateResetPrompt: CertificateResetConfirmation {
-    private let model: AccountsModel
-
-    init(model: AccountsModel) {
-        self.model = model
-    }
-
-    func confirmCertificateReset() async -> Bool {
-        await model.confirmCertificateReset()
     }
 }

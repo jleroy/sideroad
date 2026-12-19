@@ -146,8 +146,14 @@ impl DeveloperSession {
             HeaderValue::from_static("XMLHttpRequest"),
         );
         self.insert_identity_headers(&mut headers).await;
-        if let Some(RequestType::Get) = request_type {
-            headers.insert("X-HTTP-Method-Override", HeaderValue::from_static("GET"));
+        match request_type {
+            Some(RequestType::Get) => {
+                headers.insert("X-HTTP-Method-Override", HeaderValue::from_static("GET"));
+            }
+            Some(RequestType::Delete) => {
+                headers.insert("X-HTTP-Method-Override", HeaderValue::from_static("DELETE"));
+            }
+            _ => {}
         }
         self.insert_anisette_headers(&mut headers).await?;
 
@@ -169,6 +175,11 @@ impl DeveloperSession {
         let response_text = response.text().await?;
 
         log::debug!("V1 Response from {}: {}", url, response_text);
+
+        // DELETE answers with an empty body.
+        if response_text.is_empty() {
+            return Ok(serde_json::Value::Null);
+        }
 
         let response_json: serde_json::Value = serde_json::from_str(&response_text)?;
 
@@ -225,4 +236,5 @@ pub enum RequestType {
     Get,
     Post,
     Patch,
+    Delete,
 }

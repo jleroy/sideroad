@@ -177,7 +177,108 @@ struct DevicesSheet: View {
     }
 }
 
-/// Sheet of the settings listing the App IDs or devices of a team.
+/// Development certificates of a team. Apple limits their number, so one
+/// must be revoked when the limit is reached.
+struct CertificatesSheet: View {
+    let model: AccountsModel
+    let account: AccountInfo
+    let team: TeamInfo
+    @State private var certificateToRevoke: CertificateInfo?
+
+    var body: some View {
+        let key = model.teamKey(team, of: account)
+        TeamListSheet(
+            model: model,
+            title: "Certificates of “\(team.name)”",
+            message: "Development certificates used to sign apps with this team. Apple limits their number: when the limit is reached, revoke one that is no longer used. Sideroad creates a new certificate for this Mac when needed.",
+            summary: summary(of: model.certificates[key]),
+            rowCount: model.certificates[key]?.count
+        ) {
+            RefreshButton("Refresh Certificates", isLoading: model.loadingCertificates.contains(key)) {
+                await model.loadCertificates(of: team, account: account, reload: true)
+            }
+        } content: {
+            if let certificates = model.certificates[key] {
+                ForEach(certificates, id: \.id) { certificate in
+                    LabeledContent {
+                        // Only this Mac has the private key to export.
+                        if certificate.isUsedByThisMac {
+                            Button("Export…", systemImage: "arrow.down.to.line") {
+                                model.exportCertificate(of: team, account: account)
+                            }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                            .help("Export certificate as a .p12 file without password, for use with third-party apps")
+                            .disabled(model.exportingTeamID != nil)
+                        }
+                        Button("Revoke…", systemImage: "trash") {
+                            certificateToRevoke = certificate
+                        }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .help("Revoke this certificate")
+                        .disabled(model.loadingCertificates.contains(key))
+                    } label: {
+                        if certificate.isUsedByThisMac {
+                            Text("\(title(of: certificate)) \(Text("· This Mac").foregroundStyle(.secondary))")
+                        } else {
+                            Text(title(of: certificate))
+                        }
+                        Text(details(of: certificate))
+                    }
+                }
+                if certificates.isEmpty {
+                    Text("No Certificates")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .task(id: key) {
+            await model.loadCertificates(of: team, account: account)
+        }
+        .confirmationDialog(
+            "Revoke the certificate “\(certificateToRevoke.map(title(of:)) ?? "")”?",
+            isPresented: Binding(
+                get: { certificateToRevoke != nil },
+                set: { if !$0 { certificateToRevoke = nil } }
+            ),
+            presenting: certificateToRevoke
+        ) { certificate in
+            Button("Revoke", role: .destructive) {
+                Task { await model.revokeCertificate(certificate, of: team, account: account) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { certificate in
+            if certificate.isUsedByThisMac {
+                Text("The apps signed with this certificate stop opening. Sideroad creates a new certificate the next time an app is installed or exported.")
+            } else {
+                Text("The apps signed with this certificate stop opening, and the app that created it can no longer sign with it.")
+            }
+        }
+    }
+
+    /// Name given by the app that created the certificate, such as
+    /// "MacBook Pro (Sideroad)".
+    private func title(of certificate: CertificateInfo) -> String {
+        certificate.machineName.flatMap { $0.isEmpty ? nil : $0 } ?? certificate.name
+    }
+
+    private func summary(of certificates: [CertificateInfo]?) -> Text? {
+        guard let certificates, !certificates.isEmpty else { return nil }
+        return certificates.count == 1
+            ? Text("1 certificate.")
+            : Text("\(certificates.count) certificates.")
+    }
+
+    private func details(of certificate: CertificateInfo) -> String {
+        guard let expiration = certificate.expirationDate else { return certificate.name }
+        let date = expiration.formatted(date: .abbreviated, time: .omitted)
+        return certificate.name + "\n" + String(localized: "Expires \(date)")
+    }
+}
+
+/// Sheet of the settings listing the App IDs, devices or certificates of a
+/// team.
 private struct TeamListSheet<Accessory: View, Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var model: AccountsModel

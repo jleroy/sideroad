@@ -2,9 +2,12 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{DeveloperSession, RequestType};
+use crate::developer::strip_invalid_chars;
 use crate::developer_endpoint;
 
 use crate::Error;
+
+const APP_GROUPS: &str = "APP_GROUPS";
 
 impl DeveloperSession {
     pub async fn v1_list_app_ids(
@@ -47,12 +50,72 @@ impl DeveloperSession {
         Ok(app_id)
     }
 
+    pub async fn v1_add_app_id(
+        &self,
+        team: &String,
+        name: &String,
+        identifier: &String,
+    ) -> Result<AppID, Error> {
+        let endpoint = developer_endpoint!("/v1/bundleIds");
+
+        let body = json!({
+            "data": {
+                "type": "bundleIds",
+                "attributes": {
+                    "identifier": identifier,
+                    "name": strip_invalid_chars(name),
+                    "platform": "IOS",
+                    "seedId": team,
+                    "teamId": team
+                }
+            }
+        });
+
+        let response = self
+            .v1_send_request(&endpoint, Some(body), Some(RequestType::Post))
+            .await?;
+        let response_data: AppIDResponse = serde_json::from_value(response)?;
+
+        Ok(response_data.data)
+    }
+
+    /// Creates the App ID, unless the team already has it.
+    pub async fn v1_ensure_app_id(
+        &self,
+        team: &String,
+        name: &String,
+        identifier: &String,
+    ) -> Result<AppID, Error> {
+        match self.v1_get_app_id(team, identifier).await? {
+            Some(app_id) => Ok(app_id),
+            None => self.v1_add_app_id(team, name, identifier).await,
+        }
+    }
+
+    pub async fn v1_delete_app_id(&self, team: &String, id: &String) -> Result<(), Error> {
+        let endpoint = developer_endpoint!(&format!("/v1/bundleIds/{id}"));
+
+        let body = json!({ "teamId": team });
+
+        self.v1_send_request(&endpoint, Some(body), Some(RequestType::Delete))
+            .await?;
+
+        Ok(())
+    }
+
+    /// Enables the capabilities of the App ID. The app groups are assigned
+    /// through its APP_GROUPS capability, added if needed.
     pub async fn v1_update_app_id(
         &self,
         team: &String,
         app_id: &String,
-        capabilities: Vec<String>,
+        mut capabilities: Vec<String>,
+        app_group_ids: &[String],
     ) -> Result<AppIDResponse, Error> {
+        if !app_group_ids.is_empty() && !capabilities.iter().any(|c| c == APP_GROUPS) {
+            capabilities.push(APP_GROUPS.to_string());
+        }
+
         let response_data = self.v1_get_app_id(team, app_id).await?;
         let app_id = response_data.ok_or(Error::DeveloperSessionRequestFailed)?;
 
@@ -61,20 +124,29 @@ impl DeveloperSession {
         let bundle_id_capabilities: Vec<Value> = capabilities
             .into_iter()
             .map(|capability_id| {
+                let mut relationships = json!({
+                    "capability": {
+                        "data": {
+                            "type": "capabilities",
+                            "id": capability_id
+                        }
+                    }
+                });
+                if capability_id == APP_GROUPS {
+                    relationships["appGroups"] = json!({
+                        "data": app_group_ids
+                            .iter()
+                            .map(|id| json!({ "type": "appGroups", "id": id }))
+                            .collect::<Vec<_>>()
+                    });
+                }
                 json!({
                     "type": "bundleIdCapabilities",
                     "attributes": {
                         "enabled": true,
                         "settings": []
                     },
-                    "relationships": {
-                        "capability": {
-                            "data": {
-                                "type": "capabilities",
-                                "id": capability_id
-                            }
-                        }
-                    }
+                    "relationships": relationships
                 })
             })
             .collect();

@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -250,16 +251,30 @@ pub async fn app_ids(email: String, team_id: String) -> Result<Vec<AppIdInfo>> {
     let account = gsa_account(&email)?;
     runtime::spawn(async move {
         let session = open_session(&account).await?;
-        let mut app_ids: Vec<_> = session
-            .qh_list_app_ids(&team_id)
-            .await?
-            .app_ids
+        // Only QH gives the expiration dates.
+        let (app_ids, qh_app_ids) = futures::join!(
+            session.v1_list_app_ids(&team_id, None),
+            session.qh_list_app_ids(&team_id)
+        );
+        let expiration_dates: HashMap<String, std::time::SystemTime> = match qh_app_ids {
+            Ok(response) => response
+                .app_ids
+                .into_iter()
+                .filter_map(|a| Some((a.identifier, a.expiration_date?.into())))
+                .collect(),
+            Err(e) => {
+                log::warn!("Cannot get the expiration dates of the App IDs: {e}");
+                HashMap::new()
+            }
+        };
+        let mut app_ids: Vec<_> = app_ids?
+            .data
             .into_iter()
             .map(|a| AppIdInfo {
-                id: a.app_id_id,
-                name: a.name,
-                identifier: a.identifier,
-                expiration_date: a.expiration_date.map(Into::into),
+                expiration_date: expiration_dates.get(&a.attributes.identifier).copied(),
+                id: a.id,
+                name: a.attributes.name,
+                identifier: a.attributes.identifier,
             })
             .collect();
         // The next to expire first: it frees up a place for free accounts.
@@ -290,26 +305,146 @@ pub async fn registered_devices(email: String, team_id: String) -> Result<Vec<Re
     let account = gsa_account(&email)?;
     runtime::spawn(async move {
         let session = open_session(&account).await?;
-        let mut devices: Vec<_> = session
-            .qh_list_devices(&team_id)
-            .await?
-            .devices
+        // Only QH gives the expiration dates.
+        let (devices, qh_devices) = futures::join!(
+            session.v1_list_devices(&team_id),
+            session.qh_list_devices(&team_id)
+        );
+        let expiration_dates: HashMap<String, std::time::SystemTime> = match qh_devices {
+            Ok(response) => response
+                .devices
+                .into_iter()
+                .filter_map(|d| Some((d.device_number.to_lowercase(), d.expiration_date?.into())))
+                .collect(),
+            Err(e) => {
+                log::warn!("Cannot get the expiration dates of the devices: {e}");
+                HashMap::new()
+            }
+        };
+        let mut devices: Vec<_> = devices?
             .into_iter()
             .map(|d| {
-                let kind = DeviceKind::from_registered_class(&d.device_class);
+                let class = d.attributes.device_class.unwrap_or_default();
+                let kind = DeviceKind::from_registered_class(&class);
                 if kind == DeviceKind::Unknown {
-                    log::warn!("Unknown device class: {}", d.device_class);
+                    log::warn!("Unknown device class: {class}");
                 }
                 RegisteredDevice {
-                    name: d.name,
-                    udid: d.device_number,
+                    expiration_date: expiration_dates
+                        .get(&d.attributes.udid.to_lowercase())
+                        .copied(),
+                    name: d.attributes.name,
+                    udid: d.attributes.udid,
                     kind,
-                    expiration_date: d.expiration_date.map(Into::into),
                 }
             })
             .collect();
         devices.sort_by_key(|d| d.name.to_lowercase());
         Ok(devices)
+    })
+    .await
+}
+
+/// Gets the signing certificate of the account in the team, creating it if
+/// needed under the name "<name of the Mac> (Sideroad)".
+pub(crate) async fn signing_identity(
+    account: &GsaAccount,
+    session: &DeveloperSession,
+    team_id: &String,
+    is_export: bool,
+) -> Result<CertificateIdentity> {
+    let result = CertificateIdentity::new_with_session(
+        session,
+        get_data_path(),
+        Some(certificate_machine_name()),
+        team_id,
+        is_export,
+    )
+    .await;
+    match result {
+        Ok(identity) => Ok(identity),
+        Err(sideroad_core::Error::CertificateLimitReached) => {
+            Err(SideroadError::CertificateLimitReached {
+                team_id: team_id.clone(),
+                team_name: team_name(account, team_id),
+            })
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// Machine name of the certificates Sideroad creates, such as
+/// "MacBook Pro (Sideroad)".
+fn certificate_machine_name() -> String {
+    let name = std::process::Command::new("/usr/sbin/scutil")
+        .args(["--get", "ComputerName"])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "Mac".to_owned());
+    format!("{name} (Sideroad)")
+}
+
+fn team_name(account: &GsaAccount, team_id: &String) -> Option<String> {
+    account
+        .teams()
+        .iter()
+        .find(|t| &t.team_id == team_id)
+        .map(|t| t.name.clone())
+}
+
+/// A development certificate of a team.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct CertificateInfo {
+    /// Identifier of the certificate for Apple, to revoke it.
+    pub id: String,
+    /// Such as "Apple Development: John Appleseed".
+    pub name: String,
+    /// Name given by the tool that created the certificate, such as
+    /// "MacBook Pro (Sideroad)", "AltStore" or "Xcode".
+    pub machine_name: Option<String>,
+    pub expiration_date: Option<std::time::SystemTime>,
+    /// Whether Sideroad signs apps with it on this Mac: its private key is
+    /// stored here.
+    pub is_used_by_this_mac: bool,
+}
+
+/// Returns the development certificates of the team, the next to expire
+/// first.
+#[uniffi::export]
+pub async fn certificates(email: String, team_id: String) -> Result<Vec<CertificateInfo>> {
+    let account = gsa_account(&email)?;
+    runtime::spawn(async move {
+        let session = open_session(&account).await?;
+        let certificates = session.v1_list_certs(&team_id).await?;
+        let local_id =
+            CertificateIdentity::local_certificate_id(get_data_path(), &team_id, &certificates);
+        let mut certificates: Vec<_> = certificates
+            .into_iter()
+            .map(|c| CertificateInfo {
+                is_used_by_this_mac: local_id.as_ref() == Some(&c.id),
+                expiration_date: c.expiration_date(),
+                id: c.id,
+                name: c.attributes.name,
+                machine_name: c.attributes.machine_name,
+            })
+            .collect();
+        certificates.sort_by(|a, b| a.expiration_date.cmp(&b.expiration_date));
+        Ok(certificates)
+    })
+    .await
+}
+
+/// Revokes a development certificate of the team.
+#[uniffi::export]
+pub async fn revoke_certificate(email: String, team_id: String, id: String) -> Result<()> {
+    let account = gsa_account(&email)?;
+    runtime::spawn(async move {
+        let session = open_session(&account).await?;
+        session.v1_revoke_cert(&team_id, &id).await?;
+        Ok(())
     })
     .await
 }
@@ -320,11 +455,7 @@ pub(crate) async fn app_id_limit_reached(
     session: &DeveloperSession,
     team_id: &String,
 ) -> SideroadError {
-    let team_name = account
-        .teams()
-        .iter()
-        .find(|t| &t.team_id == team_id)
-        .map(|t| t.name.clone());
+    let team_name = team_name(account, team_id);
     let next_expiration = match session.qh_list_app_ids(team_id).await {
         Ok(response) => response
             .app_ids
@@ -349,7 +480,7 @@ pub async fn delete_app_id(email: String, team_id: String, app_id: String) -> Re
     let account = gsa_account(&email)?;
     runtime::spawn(async move {
         let session = open_session(&account).await?;
-        session.qh_delete_app_id(&team_id, &app_id).await?;
+        session.v1_delete_app_id(&team_id, &app_id).await?;
         Ok(())
     })
     .await
@@ -453,37 +584,15 @@ pub async fn sign_in(
     .await
 }
 
-/// Asks the user whether the development certificate may be revoked and
-/// replaced, when no usable one is left.
-#[uniffi::export(with_foreign)]
-#[async_trait::async_trait]
-pub trait CertificateResetConfirmation: Send + Sync {
-    /// Returns `true` to reset the certificate.
-    async fn confirm_certificate_reset(&self) -> bool;
-}
-
 /// Gets the signing certificate of the account in the team, creating it if
 /// needed, and returns it as a PKCS#12 file without password (for SideStore,
 /// Feather…).
 #[uniffi::export]
-pub async fn export_certificate(
-    email: String,
-    team_id: String,
-    confirmation: Arc<dyn CertificateResetConfirmation>,
-) -> Result<Vec<u8>> {
+pub async fn export_certificate(email: String, team_id: String) -> Result<Vec<u8>> {
     let account = gsa_account(&email)?;
     runtime::spawn_blocking(move || async move {
         let session = open_session(&account).await?;
-        let mut confirm = || runtime::wait_for(confirmation.confirm_certificate_reset());
-        let identity = CertificateIdentity::new_with_session(
-            &session,
-            get_data_path(),
-            None,
-            &team_id,
-            true,
-            Some(&mut confirm),
-        )
-        .await?;
+        let identity = signing_identity(&account, &session, &team_id, true).await?;
 
         identity
             .p12_data

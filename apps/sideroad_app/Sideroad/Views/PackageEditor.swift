@@ -24,22 +24,6 @@ struct PackageEditor: View {
             return true
         }
         .alert(
-            "Reset the Certificate?",
-            isPresented: Binding(
-                get: { session.isCertificateResetPresented },
-                set: { if !$0 { session.answerCertificateReset(false) } }
-            )
-        ) {
-            Button("Reset Certificate", role: .destructive) {
-                session.answerCertificateReset(true)
-            }
-            Button("Cancel", role: .cancel) {
-                session.answerCertificateReset(false)
-            }
-        } message: {
-            Text("Sideroad needs to reset the certificate of this Apple Account. This breaks existing SideStore and AltStore installations.")
-        }
-        .alert(
             session.presentedError?.title ?? "",
             isPresented: Binding(
                 get: { session.presentedError != nil },
@@ -56,7 +40,14 @@ struct PackageEditor: View {
                 Button("OK") {}
                     .keyboardShortcut(.defaultAction)
                 Button("Show App IDs…") {
-                    accounts.showSigningAppIDs()
+                    accounts.showSigningTeamList(.appIDs)
+                    openSettings()
+                }
+            } else if error.showsCertificates {
+                Button("OK") {}
+                    .keyboardShortcut(.defaultAction)
+                Button("Show Certificates…") {
+                    accounts.showSigningTeamList(.certificates)
                     openSettings()
                 }
             } else {
