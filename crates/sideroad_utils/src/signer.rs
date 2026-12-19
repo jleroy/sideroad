@@ -241,6 +241,35 @@ impl Signer {
             .collect::<Vec<_>>();
         let signer_settings = &self.options;
 
+        // The profiles include the certificate used to sign (all the
+        // development certificates if it isn't known) and every enabled
+        // iOS device of the team.
+        let certificates = session.v1_list_certs(team_id).await?;
+        let serial_number = self
+            .certificate
+            .as_ref()
+            .and_then(|c| c.serial_number.as_ref());
+        let certificate_ids: Vec<String> = match certificates
+            .iter()
+            .find(|c| Some(&c.attributes.serial_number) == serial_number)
+        {
+            Some(certificate) => vec![certificate.id.clone()],
+            None => certificates.into_iter().map(|c| c.id).collect(),
+        };
+        let device_ids: Vec<String> = session
+            .v1_list_devices(team_id)
+            .await?
+            .into_iter()
+            .filter(|d| d.attributes.status == "ENABLED" && d.attributes.platform == "IOS")
+            .map(|d| d.id)
+            .collect();
+        let certificate_ids = &certificate_ids;
+        let device_ids = &device_ids;
+        // The app and its extensions are registered in parallel, and may use
+        // the same app groups: they are created one bundle at a time, so that
+        // the same group is never created twice.
+        let app_group_lock = &tokio::sync::Mutex::new(());
+
         let bundle_arc = Arc::new(bundle.clone());
         let session_arc = Arc::new(session);
         let team_id_arc = Arc::new(team_id.clone());
@@ -277,21 +306,12 @@ impl Signer {
 
                 let name = sub_bundle.get_bundle_name().unwrap_or_else(|| id.clone());
 
-                session.qh_ensure_app_id(&team_id, &name, &id).await?;
+                let app_id = session.v1_ensure_app_id(&team_id, &name, &id).await?;
 
-                let app_id_id = session
-                    .qh_get_app_id(&team_id, &id)
-                    .await?
-                    .ok_or_else(|| Error::Other("Failed to get ensured app ID.".into()))?;
-
-                if let Some(e) = macho.entitlements().as_ref() {
-                    session
-                        .v1_request_capabilities_for_entitlements(&team_id, &id, e)
-                        .await?;
-                }
-
+                let mut app_group_ids: Vec<String> = Vec::new();
                 if let Some(app_groups) = macho.app_groups_for_entitlements() {
-                    let mut app_group_ids: Vec<String> = Vec::new();
+                    let _app_group_guard = app_group_lock.lock().await;
+                    let mut app_group_identifiers: Vec<String> = Vec::new();
 
                     for group in &app_groups {
                         if !group.starts_with("group.") {
@@ -299,9 +319,10 @@ impl Signer {
                         }
                         let group_name = format!("{group}.{team_id}");
                         let group_id = session
-                            .qh_ensure_app_group(&team_id, &group_name, &group_name)
+                            .v1_ensure_app_group(&team_id, &group_name, &group_name)
                             .await?;
-                        app_group_ids.push(group_id.application_group);
+                        app_group_ids.push(group_id.id);
+                        app_group_identifiers.push(group_name);
                     }
 
                     // The bundle identifier usually already contains the team ID
@@ -311,11 +332,11 @@ impl Signer {
                     } else {
                         format!("group.{id}.{team_id}")
                     };
-                    if !app_group_ids.contains(&default_group) {
+                    if !app_group_identifiers.contains(&default_group) {
                         let default_group_id = session
-                            .qh_ensure_app_group(&team_id, &default_group, &default_group)
+                            .v1_ensure_app_group(&team_id, &default_group, &default_group)
                             .await?;
-                        app_group_ids.push(default_group_id.application_group);
+                        app_group_ids.push(default_group_id.id);
                     }
 
                     if signer_settings.app == SignerApp::SideStore
@@ -331,24 +352,25 @@ impl Signer {
                             ),
                         )?;
                     }
+                }
 
+                // Enables the capabilities and assigns the app groups.
+                if let Some(e) = macho.entitlements().as_ref() {
                     session
-                        .qh_assign_app_group(&team_id, &app_id_id.app_id_id, &app_group_ids)
+                        .v1_request_capabilities_for_entitlements(&team_id, &id, e, &app_group_ids)
                         .await?;
                 }
 
-                let profiles = session
-                    .qh_get_profile(&team_id, &app_id_id.app_id_id)
+                let profile_data = session
+                    .v1_renew_profile(&team_id, &app_id.id, &id, certificate_ids, device_ids)
                     .await?;
-                let profile_data = profiles.provisioning_profile.encoded_profile;
 
                 tokio::fs::write(
                     sub_bundle.bundle_dir().join("embedded.mobileprovision"),
                     &profile_data,
                 )
                 .await?;
-                let mobile_provision =
-                    MobileProvision::load_with_bytes(profile_data.as_ref().to_vec())?;
+                let mobile_provision = MobileProvision::load_with_bytes(profile_data)?;
                 Ok::<_, Error>(mobile_provision)
             })
         });

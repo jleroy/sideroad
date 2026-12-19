@@ -1,6 +1,9 @@
+pub mod app_groups;
 pub mod app_ids;
 pub mod capabilities;
 pub mod certs;
+pub mod devices;
+pub mod profiles;
 
 use serde::Deserialize;
 
@@ -20,6 +23,8 @@ pub struct V1ErrorDetail {
     pub code: String,
     pub detail: Option<String>,
     pub id: String,
+    /// Missing from some errors, such as FORBIDDEN_ERROR.
+    #[serde(default)]
     pub result_code: i64,
     pub status: String,
     pub title: Option<String>,

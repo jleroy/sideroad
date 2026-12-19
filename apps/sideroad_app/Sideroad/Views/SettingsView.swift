@@ -22,7 +22,7 @@ struct SettingsView: View {
         .onChange(of: accounts.isSigningIn, initial: true) {
             if accounts.isSigningIn { tab = .accounts }
         }
-        // "Show App IDs…" in the main window.
+        // "Show App IDs…" or "Show Certificates…" in the main window.
         .onChange(of: accounts.presentedTeamList?.id, initial: true) {
             if accounts.presentedTeamList != nil { tab = .accounts }
         }
@@ -40,22 +40,6 @@ struct SettingsView: View {
             Button("OK") {}
         } message: { error in
             Text(error.message)
-        }
-        .alert(
-            "Reset the Certificate?",
-            isPresented: Binding(
-                get: { accounts.isCertificateResetPresented },
-                set: { if !$0 { accounts.answerCertificateReset(false) } }
-            )
-        ) {
-            Button("Reset Certificate", role: .destructive) {
-                accounts.answerCertificateReset(true)
-            }
-            Button("Cancel", role: .cancel) {
-                accounts.answerCertificateReset(false)
-            }
-        } message: {
-            Text("Sideroad needs to reset the certificate of this Apple Account. This breaks existing SideStore and AltStore installations.")
         }
     }
 }
@@ -203,13 +187,12 @@ private struct AccountDetail: View {
                         Text("Devices on which the apps signed with this team can be installed.")
                     }
                     LabeledContent {
-                        Button("Export…") {
-                            model.exportCertificate(of: team, account: account)
+                        Button("Details…") {
+                            model.presentedTeamList = .init(kind: .certificates, team: team, account: account)
                         }
-                        .disabled(model.exportingTeamID != nil)
                     } label: {
-                        Text("Certificate")
-                        Text("Export the development certificate as a .p12 file without password, for apps like SideStore or Feather.")
+                        Text("Certificates")
+                        Text("Certificates used to sign apps with this team.")
                     }
                 } else {
                     Text("No Teams")
@@ -236,6 +219,8 @@ private struct AccountDetail: View {
                 AppIDsSheet(model: model, account: list.account, team: list.team)
             case .devices:
                 DevicesSheet(model: model, account: list.account, team: list.team)
+            case .certificates:
+                CertificatesSheet(model: model, account: list.account, team: list.team)
             }
         }
     }

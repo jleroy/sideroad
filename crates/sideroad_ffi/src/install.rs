@@ -4,13 +4,11 @@ use std::sync::{Arc, Mutex};
 use futures::channel::oneshot;
 use futures::future::{Either, select};
 
-use sideroad_core::CertificateIdentity;
-use sideroad_store::get_data_path;
 use sideroad_utils::{
     Bundle, Device, Package, Signer, SignerInstallMode, SignerMode, SignerOptions,
 };
 
-use crate::accounts::{self, CertificateResetConfirmation};
+use crate::accounts;
 use crate::devices;
 use crate::error::{Result, SideroadError};
 use crate::package::{AppPackage, SigningOptions};
@@ -126,7 +124,6 @@ pub async fn install_package(
     options: SigningOptions,
     device_id: Option<u32>,
     progress: Arc<dyn InstallProgress>,
-    confirmation: Arc<dyn CertificateResetConfirmation>,
     cancellation: Arc<InstallCancellation>,
 ) -> Result<InstallResult> {
     let device = device_id.map(devices::device).transpose()?;
@@ -135,14 +132,7 @@ pub async fn install_package(
 
     runtime::spawn_blocking(move || async move {
         let cancelled = cancellation.cancelled();
-        let work = install(
-            source,
-            options,
-            device,
-            progress,
-            confirmation,
-            cancellation,
-        );
+        let work = install(source, options, device, progress, cancellation);
         match select(Box::pin(work), Box::pin(cancelled)).await {
             Either::Left((result, _)) => result,
             Either::Right(_) => Err(SideroadError::Cancelled),
@@ -156,7 +146,6 @@ async fn install(
     mut options: SignerOptions,
     device: Option<Device>,
     progress: Arc<dyn InstallProgress>,
-    confirmation: Arc<dyn CertificateResetConfirmation>,
     cancellation: Arc<InstallCancellation>,
 ) -> Result<InstallResult> {
     let report = |step, fraction| progress.update(step, fraction);
@@ -167,21 +156,12 @@ async fn install(
             let account = accounts::selected_account()?;
             let (session, team_id) = accounts::developer_session(&account).await?;
 
-            let mut confirm = || runtime::wait_for(confirmation.confirm_certificate_reset());
-            let identity = CertificateIdentity::new_with_session(
-                &session,
-                get_data_path(),
-                None,
-                &team_id,
-                false,
-                Some(&mut confirm),
-            )
-            .await?;
+            let identity = accounts::signing_identity(&account, &session, &team_id, false).await?;
 
             if let Some(device) = &device {
                 report(InstallStep::RegisteringDevice, 0.15);
                 session
-                    .qh_ensure_device(&team_id, &device.name, &device.udid)
+                    .v1_ensure_device(&team_id, &device.name, &device.udid)
                     .await?;
             }
 

@@ -74,10 +74,10 @@ impl DeviceKind {
             "iphone" => Self::IPhone,
             "ipad" => Self::IPad,
             "ipod" => Self::IPod,
-            "tvos" | "appletv" => Self::AppleTv,
-            "watch" => Self::AppleWatch,
+            "tvos" | "appletv" | "apple_tv" => Self::AppleTv,
+            "watch" | "apple_watch" => Self::AppleWatch,
             "mac" => Self::Mac,
-            "visionpro" | "realitydevice" => Self::VisionPro,
+            "visionpro" | "realitydevice" | "apple_vision_pro" => Self::VisionPro,
             _ => Self::Unknown,
         }
     }

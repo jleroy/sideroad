@@ -42,6 +42,7 @@ impl DeveloperSession {
         team: &String,
         id: &String,
         entitlements: &Dictionary,
+        app_group_ids: &[String],
     ) -> Result<(), Error> {
         let capabilities = self.v1_list_capabilities(team).await?.data;
         let entitlement_keys: HashSet<&str> = entitlements.keys().map(|k| k.as_str()).collect();
@@ -60,7 +61,7 @@ impl DeveloperSession {
             })
             .collect();
 
-        self.v1_update_app_id(team, id, capabilities_to_enable.clone())
+        self.v1_update_app_id(team, id, capabilities_to_enable, app_group_ids)
             .await?;
 
         Ok(())

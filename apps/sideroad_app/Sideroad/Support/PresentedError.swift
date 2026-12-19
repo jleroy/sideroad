@@ -9,12 +9,16 @@ struct PresentedError: Identifiable {
     let needsAccount: Bool
     /// The App ID limit is reached: the alert offers to show the App IDs.
     let showsAppIDs: Bool
+    /// The certificate limit is reached: the alert offers to show the
+    /// certificates.
+    let showsCertificates: Bool
 
     init(title: String, message: String) {
         self.title = title
         self.message = message
         self.needsAccount = false
         self.showsAppIDs = false
+        self.showsCertificates = false
     }
 
     /// `suggestion` follows the description of the error, after a blank line.
@@ -27,6 +31,11 @@ struct PresentedError: Identifiable {
             self.showsAppIDs = true
         } else {
             self.showsAppIDs = false
+        }
+        if case .CertificateLimitReached = error as? SideroadError {
+            self.showsCertificates = true
+        } else {
+            self.showsCertificates = false
         }
     }
 
@@ -52,6 +61,15 @@ struct PresentedError: Identifiable {
             guard let nextExpiration else { return limit }
             let date = nextExpiration.formatted(date: .abbreviated, time: .shortened)
             return limit + " " + String(localized: "The next one expires on \(date).")
+        case .CertificateLimitReached(let teamID, let teamName):
+            let limit = if teamID.isEmpty {
+                String(localized: "Your team has reached its limit of development certificates.")
+            } else if let teamName, !teamName.isEmpty {
+                String(localized: "The team “\(teamName) (\(teamID))” has reached its limit of development certificates.")
+            } else {
+                String(localized: "The team \(teamID) has reached its limit of development certificates.")
+            }
+            return limit + " " + String(localized: "Revoke a certificate that is no longer used, then try again.")
         case .AccountNotFound:
             return String(localized: "The Apple Account was not found.")
         case .InvalidAnisetteServer:

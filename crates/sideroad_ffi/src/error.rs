@@ -24,6 +24,15 @@ pub enum SideroadError {
         /// When the next App ID expires, freeing up a place, if known.
         next_expiration: Option<std::time::SystemTime>,
     },
+    /// The team has reached its limit of development certificates (Apple's
+    /// error 7460): one must be revoked in the settings.
+    #[error("The team has reached its limit of development certificates.")]
+    CertificateLimitReached {
+        /// Team of the certificates, if known: empty otherwise.
+        team_id: String,
+        /// Name of the team, if known.
+        team_name: Option<String>,
+    },
     /// The anisette server address doesn't start with `https://` or `http://`.
     #[error("Enter an address that starts with https://.")]
     InvalidAnisetteServer,
@@ -123,7 +132,10 @@ impl From<sideroad_core::Error> for SideroadError {
                 team_name: None,
                 next_expiration: None,
             },
-            sideroad_core::Error::CertificateResetCancelled => Self::Cancelled,
+            sideroad_core::Error::CertificateLimitReached => Self::CertificateLimitReached {
+                team_id: String::new(),
+                team_name: None,
+            },
             sideroad_core::Error::AppleAuthentication(code, message) => {
                 Self::AppleAuthentication { code, message }
             }

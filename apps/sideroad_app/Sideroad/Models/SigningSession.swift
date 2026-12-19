@@ -20,14 +20,10 @@ final class SigningSession {
     /// Entitlements in the chosen entitlements file.
     private(set) var entitlementKeys: [String] = []
     var presentedError: PresentedError?
-    /// Whether the certificate reset alert is shown.
-    var isCertificateResetPresented = false
     /// The user cancelled the installation, which stops at the next step.
     private(set) var isCancelling = false
 
     private var cancellation: InstallCancellation?
-
-    private var certificateResetContinuation: CheckedContinuation<Bool, Never>?
 
     init(opened: OpenedPackage) {
         self.opened = opened
@@ -149,7 +145,6 @@ final class SigningSession {
 
         let (updates, continuation) = AsyncStream<(InstallStep, Double)>.makeStream()
         let progress = ProgressForwarder(continuation: continuation)
-        let confirmation = CertificateResetForwarder(session: self)
         let package = opened.package
 
         Task {
@@ -166,7 +161,6 @@ final class SigningSession {
                     options: options,
                     deviceId: deviceID,
                     progress: progress,
-                    confirmation: confirmation,
                     cancellation: cancellation
                 )
                 continuation.finish()
@@ -196,22 +190,6 @@ final class SigningSession {
         }
         try FileManager.default.copyItem(at: url, to: destination)
     }
-
-    // MARK: Certificate reset
-
-    fileprivate func confirmCertificateReset() async -> Bool {
-        await withCheckedContinuation { continuation in
-            certificateResetContinuation = continuation
-            isCertificateResetPresented = true
-        }
-    }
-
-    /// Answers the certificate reset alert.
-    func answerCertificateReset(_ reset: Bool) {
-        isCertificateResetPresented = false
-        certificateResetContinuation?.resume(returning: reset)
-        certificateResetContinuation = nil
-    }
 }
 
 /// Progress of the installation, reported by Rust from a background thread.
@@ -224,17 +202,5 @@ private final class ProgressForwarder: InstallProgress {
 
     func update(step: InstallStep, fraction: Double) {
         continuation.yield((step, fraction))
-    }
-}
-
-private final class CertificateResetForwarder: CertificateResetConfirmation {
-    private let session: SigningSession
-
-    init(session: SigningSession) {
-        self.session = session
-    }
-
-    func confirmCertificateReset() async -> Bool {
-        await session.confirmCertificateReset()
     }
 }

@@ -20,6 +20,8 @@ pub enum Error {
     ProvisioningEntitlementsUnknown,
     #[error("Missing certificate PEM data")]
     CertificatePemMissing,
+    #[error("Missing provisioning profile data")]
+    ProvisioningProfileMissing,
     #[error("Certificate error: {0}")]
     Certificate(String),
     #[error("Developer API error {result_code} (HTTP {http_code:?}): {message} [URL: {url}]")]
@@ -44,8 +46,8 @@ pub enum Error {
     AuthSrpWithMessage(i64, String),
     #[error("Apple authentication error {0}: {1}")]
     AppleAuthentication(i64, String),
-    #[error("Certificate reset cancelled")]
-    CertificateResetCancelled,
+    #[error("The team has reached its limit of development certificates")]
+    CertificateLimitReached,
     #[error("Authentication extra step required: {0}")]
     ExtraStep(String),
     #[error("Failed to parse")]
