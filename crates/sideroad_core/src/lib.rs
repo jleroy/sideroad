@@ -68,6 +68,8 @@ pub enum Error {
     Reqwest(#[from] reqwest::Error),
     #[error("Anisette error: {0}")]
     Anisette(#[from] omnisette::AnisetteError),
+    #[error("The Anisette server didn't answer in time")]
+    AnisetteTimeout,
     #[error("Serde JSON error: {0}")]
     SerdeJson(#[from] serde_json::Error),
     #[error("RSA error: {0}")]
@@ -104,6 +106,7 @@ impl Error {
     /// connection or timeout.
     pub fn is_connection_failure(&self) -> bool {
         let error = match self {
+            Error::AnisetteTimeout => return true,
             Error::Reqwest(error) => error,
             Error::Anisette(omnisette::AnisetteError::ReqwestError(error)) => error,
             _ => return false,

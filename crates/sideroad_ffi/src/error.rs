@@ -139,6 +139,7 @@ impl From<sideroad_core::Error> for SideroadError {
             sideroad_core::Error::AppleAuthentication(code, message) => {
                 Self::AppleAuthentication { code, message }
             }
+            sideroad_core::Error::AnisetteTimeout => Self::AnisetteServerUnreachable,
             sideroad_core::Error::Anisette(_) if error.is_connection_failure() => {
                 Self::AnisetteServerUnreachable
             }

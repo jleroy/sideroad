@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use sideroad_core::auth::anisette_data::AnisetteData;
 use sideroad_core::auth::{Account, TwoFactorAction, TwoFactorMethod, TwoFactorRequest};
 use sideroad_core::developer::DeveloperSession;
 use sideroad_core::{AnisetteConfiguration, CertificateIdentity};
@@ -54,6 +55,32 @@ fn anisette_configuration() -> AnisetteConfiguration {
     }
 }
 
+/// Anisette data shared by all the sessions: it belongs to the machine, not to
+/// an account, and setting it up takes several requests to the server.
+static ANISETTE: Mutex<Option<Arc<tokio::sync::Mutex<AnisetteData>>>> = Mutex::new(None);
+/// Sets up the shared anisette data once when several calls need it at once.
+static ANISETTE_SETUP: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+async fn shared_anisette() -> Result<Arc<tokio::sync::Mutex<AnisetteData>>> {
+    if let Some(anisette) = ANISETTE.lock().unwrap().clone() {
+        return Ok(anisette);
+    }
+    let _setup = ANISETTE_SETUP.lock().await;
+    if let Some(anisette) = ANISETTE.lock().unwrap().clone() {
+        return Ok(anisette);
+    }
+    let anisette = Arc::new(tokio::sync::Mutex::new(
+        AnisetteData::new(anisette_configuration()).await?,
+    ));
+    *ANISETTE.lock().unwrap() = Some(anisette.clone());
+    Ok(anisette)
+}
+
+/// Sets up the anisette data again at its next use.
+fn forget_anisette() {
+    *ANISETTE.lock().unwrap() = None;
+}
+
 /// Address of the anisette server used when none is chosen.
 #[uniffi::export]
 pub fn default_anisette_server() -> String {
@@ -85,14 +112,16 @@ pub fn set_anisette_server(server: Option<String>) -> Result<()> {
         }
     }
     let _guard = STORE_LOCK.lock().unwrap();
-    Ok(load_settings()?.set_anisette_server_sync(server)?)
+    load_settings()?.set_anisette_server_sync(server)?;
+    forget_anisette();
+    Ok(())
 }
 
 async fn open_session(account: &GsaAccount) -> Result<DeveloperSession> {
-    Ok(DeveloperSession::new(
+    Ok(DeveloperSession::new_with_anisette(
         account.adsid().clone(),
         account.xcode_gs_token().clone(),
-        anisette_configuration(),
+        shared_anisette().await?,
     )
     .await?)
 }
@@ -100,7 +129,12 @@ async fn open_session(account: &GsaAccount) -> Result<DeveloperSession> {
 /// Opens a developer session and returns it with the team to use: the
 /// chosen one, or else the first team of the account.
 pub(crate) async fn developer_session(account: &GsaAccount) -> Result<(DeveloperSession, String)> {
-    let session = open_session(account).await?;
+    // Listing the teams tests the session too.
+    let session = DeveloperSession::new_unchecked(
+        account.adsid().clone(),
+        account.xcode_gs_token().clone(),
+        shared_anisette().await?,
+    )?;
 
     let teams = session.qh_list_teams().await?.teams;
 
@@ -491,11 +525,13 @@ pub async fn delete_app_id(email: String, team_id: String, app_id: String) -> Re
 #[uniffi::export]
 pub fn reset_anisette_data() -> Result<()> {
     let path = get_data_path().join("state.plist");
-    match std::fs::remove_file(path) {
+    let result = match std::fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e.into()),
-    }
+    };
+    forget_anisette();
+    result
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -541,7 +577,8 @@ pub async fn sign_in(
     runtime::spawn_blocking(move || async move {
         let cancelled = AtomicBool::new(false);
 
-        let result = Account::login(
+        let anisette = shared_anisette().await?.lock().await.clone();
+        let result = Account::login_with_anisette(
             || Ok((email.clone(), password.clone())),
             |request: TwoFactorRequest| {
                 let info = TwoFactorPromptInfo {
@@ -566,7 +603,7 @@ pub async fn sign_in(
                     }
                 }
             },
-            anisette_configuration(),
+            anisette,
         )
         .await;
 

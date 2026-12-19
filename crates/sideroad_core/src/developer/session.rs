@@ -60,20 +60,28 @@ impl DeveloperSession {
         xcode_gs_token: String,
         anisette: Arc<Mutex<AnisetteData>>,
     ) -> Result<Self, Error> {
-        let client = crate::client()?;
-
-        let s = Self {
-            anisette,
-            client,
-            adsid,
-            xcode_gs_token,
-        };
+        let s = Self::new_unchecked(adsid, xcode_gs_token, anisette)?;
 
         // we test the session by listing teams
         // if this fails, the session is invalid (obviously)
         s.qh_list_teams().await?;
 
         Ok(s)
+    }
+
+    /// Opens a session without testing it: its first request tells whether
+    /// it's valid.
+    pub fn new_unchecked(
+        adsid: String,
+        xcode_gs_token: String,
+        anisette: Arc<Mutex<AnisetteData>>,
+    ) -> Result<Self, Error> {
+        Ok(Self {
+            anisette,
+            client: crate::client()?,
+            adsid,
+            xcode_gs_token,
+        })
     }
 
     pub fn adsid(&self) -> &String {
