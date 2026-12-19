@@ -134,6 +134,22 @@ final class AccountsModel {
         }
     }
 
+    /// Lists that could not be loaded, by kind and `teamKey`.
+    private var failedLists: Set<String> = []
+
+    /// Whether the last loading of the list failed, while it isn't loaded.
+    func loadingFailed(_ kind: TeamList.Kind, key: String) -> Bool {
+        failedLists.contains("\(kind)/\(key)")
+    }
+
+    private func setLoadingFailed(_ failed: Bool, _ kind: TeamList.Kind, key: String) {
+        if failed {
+            failedLists.insert("\(kind)/\(key)")
+        } else {
+            failedLists.remove("\(kind)/\(key)")
+        }
+    }
+
     /// App IDs of each team, by `teamKey`; `nil` until loaded.
     private(set) var appIDs: [String: [AppIdInfo]] = [:]
     private(set) var loadingAppIDs: Set<String> = []
@@ -150,9 +166,11 @@ final class AccountsModel {
         guard reload || appIDs[key] == nil, !loadingAppIDs.contains(key) else { return }
         loadingAppIDs.insert(key)
         defer { loadingAppIDs.remove(key) }
+        setLoadingFailed(false, .appIDs, key: key)
         do {
             appIDs[key] = try await Sideroad.appIds(email: account.email, teamId: team.id)
         } catch {
+            setLoadingFailed(true, .appIDs, key: key)
             presentedError = PresentedError(
                 title: String(localized: "The App IDs of “\(team.name)” could not be loaded."),
                 error: error
@@ -188,9 +206,11 @@ final class AccountsModel {
         guard reload || devices[key] == nil, !loadingDevices.contains(key) else { return }
         loadingDevices.insert(key)
         defer { loadingDevices.remove(key) }
+        setLoadingFailed(false, .devices, key: key)
         do {
             devices[key] = try await registeredDevices(email: account.email, teamId: team.id)
         } catch {
+            setLoadingFailed(true, .devices, key: key)
             presentedError = PresentedError(
                 title: String(localized: "The devices of “\(team.name)” could not be loaded."),
                 error: error
@@ -212,9 +232,11 @@ final class AccountsModel {
         guard reload || certificates[key] == nil, !loadingCertificates.contains(key) else { return }
         loadingCertificates.insert(key)
         defer { loadingCertificates.remove(key) }
+        setLoadingFailed(false, .certificates, key: key)
         do {
             certificates[key] = try await Sideroad.certificates(email: account.email, teamId: team.id)
         } catch {
+            setLoadingFailed(true, .certificates, key: key)
             presentedError = PresentedError(
                 title: String(localized: "The certificates of “\(team.name)” could not be loaded."),
                 error: error

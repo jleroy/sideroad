@@ -49,6 +49,11 @@ pub enum AnisetteError {
     Misc,
     #[error("Missing Libraries")]
     MissingLibraries,
+    #[cfg(feature = "remote-anisette-v3")]
+    #[error("Anisette server error: {0}")]
+    ServerError(String),
+    #[error("Invalid response: {0}")]
+    InvalidResponse(String),
     #[error("{0}")]
     Anyhow(#[from] anyhow::Error),
 }

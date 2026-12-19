@@ -18,7 +18,8 @@ struct AppIDsSheet: View {
                 ? "Free Apple Accounts can register up to 10 App IDs every 7 days. Deleting an App ID doesn’t free up space: it still counts until it expires, 7 days after it was registered."
                 : "Identifiers registered for the apps signed with this team.",
             summary: summary(of: model.appIDs[key]),
-            rowCount: model.appIDs[key]?.count
+            rowCount: model.appIDs[key]?.count,
+            loadingFailed: model.loadingFailed(.appIDs, key: key)
         ) {
             RefreshButton("Refresh App IDs", isLoading: model.loadingAppIDs.contains(key)) {
                 await model.loadAppIDs(of: team, account: account, reload: true)
@@ -105,7 +106,8 @@ struct DevicesSheet: View {
                 ? "When Sideroad installs an app on a device, it registers the device with Apple. Apps signed with this team, and the .ipa files exported with it, can only be installed on these devices. Free Apple Accounts can register up to 3 devices."
                 : "When Sideroad installs an app on a device, it registers the device with Apple. Apps signed with this team, and the .ipa files exported with it, can only be installed on these devices.",
             summary: summary(of: model.devices[key]),
-            rowCount: model.devices[key]?.count
+            rowCount: model.devices[key]?.count,
+            loadingFailed: model.loadingFailed(.devices, key: key)
         ) {
             RefreshButton("Refresh Devices", isLoading: model.loadingDevices.contains(key)) {
                 await model.loadDevices(of: team, account: account, reload: true)
@@ -192,7 +194,8 @@ struct CertificatesSheet: View {
             title: "Certificates of “\(team.name)”",
             message: "Development certificates used to sign apps with this team. Apple limits their number: when the limit is reached, revoke one that is no longer used. Sideroad creates a new certificate for this Mac when needed.",
             summary: summary(of: model.certificates[key]),
-            rowCount: model.certificates[key]?.count
+            rowCount: model.certificates[key]?.count,
+            loadingFailed: model.loadingFailed(.certificates, key: key)
         ) {
             RefreshButton("Refresh Certificates", isLoading: model.loadingCertificates.contains(key)) {
                 await model.loadCertificates(of: team, account: account, reload: true)
@@ -287,6 +290,8 @@ private struct TeamListSheet<Accessory: View, Content: View>: View {
     let summary: Text?
     /// Number of rows once loaded: a short list doesn't scroll.
     let rowCount: Int?
+    /// Whether the list could not be loaded.
+    let loadingFailed: Bool
     @ViewBuilder let accessory: Accessory
     @ViewBuilder let content: Content
 
@@ -323,11 +328,17 @@ private struct TeamListSheet<Accessory: View, Content: View>: View {
         let form = Form {
             Section {
                 if rowCount == nil {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                            .controlSize(.small)
-                        Spacer()
+                    if loadingFailed {
+                        Text("Loading Failed")
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        HStack {
+                            Spacer()
+                            ProgressView()
+                                .controlSize(.small)
+                            Spacer()
+                        }
                     }
                 }
                 content
