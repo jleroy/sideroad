@@ -2,7 +2,7 @@
 
 Sideroad signs iOS apps with an Apple Account and installs them on iOS devices
 from a Mac. It's a native macOS app (SwiftUI) on top of a Rust backend, called
-through UniFFI. 
+through UniFFI.
 
 ## Layout
 
@@ -33,8 +33,11 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
 - The Rust backend is stateless: it stores no accounts, settings or UI choices.
   The app passes everything a call needs (account identifier and token, team ID,
   options).
-- The app owns the state: accounts and tokens in the Keychain, settings in
-  `UserDefaults`, caches in memory.
+- The app owns the state: accounts and settings in `UserDefaults`, caches in
+  memory, and secrets in one Keychain item (service `fr.harrycow.Sideroad`,
+  account `secrets`): a JSON with the GrandSlam token of each account and its
+  signing keys by team. The app is signed ad hoc, so macOS asks again for access
+  to the item after each build.
 - One binary: the app also works as a command-line tool when launched with
   arguments, through the same FFI. The app offers to create a `sideroad` symlink
   to its executable.
@@ -109,10 +112,10 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
 
 The backend is rewritten in steps, each leaving the app working:
 
-0. Foundations: `app/` layout, `AGENTS.md`, system trust store. ← current
+0. Foundations: `app/` layout, `AGENTS.md`, system trust store.
 1. Accounts and settings stored by the app (Keychain); stateless FFI.
 2. `sideroad_auth`: remote Anisette client, GrandSlam sign-in, two-factor codes,
-   tokens.
+   tokens. ← current
 3. `sideroad_developer`: typed developer API client.
 4. `sideroad_signing`: bundle model, App ID and app group plan, signing, tweaks.
 5. `sideroad_device`: installation and pairing.

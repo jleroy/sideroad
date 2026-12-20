@@ -5,10 +5,11 @@ use futures::channel::oneshot;
 use futures::future::{Either, select};
 
 use sideroad_utils::{
-    Bundle, Device, Package, Signer, SignerInstallMode, SignerMode, SignerOptions,
+    Bundle, Device, Package, Signer, SignerInstallMode, SignerMode,
+    SignerOptions,
 };
 
-use crate::accounts;
+use crate::accounts::{self, AccountCredentials, Backend, SigningKeyStore};
 use crate::devices;
 use crate::error::{Result, SideroadError};
 use crate::package::{AppPackage, SigningOptions};
@@ -111,39 +112,63 @@ pub struct InstallResult {
     pub exported_path: Option<String>,
 }
 
-/// Signs the package with the options, then installs it on the device or
-/// exports it.
-///
-/// Signing with an Apple Account uses the selected account. `device_id` is
-/// required to install, and to register the device with the account.
-///
-/// Fails with [`SideroadError::Cancelled`] when `cancellation` is cancelled.
-#[uniffi::export]
-pub async fn install_package(
-    package: Arc<AppPackage>,
-    options: SigningOptions,
-    device_id: Option<u32>,
-    progress: Arc<dyn InstallProgress>,
-    cancellation: Arc<InstallCancellation>,
-) -> Result<InstallResult> {
-    let device = device_id.map(devices::device).transpose()?;
-    let options = options.to_signer_options(package.app());
-    let source = package.package()?;
+/// The Apple Account and team that sign an app, with the store of their
+/// private keys.
+#[derive(uniffi::Record)]
+pub struct SigningAccount {
+    pub credentials: AccountCredentials,
+    pub team_id: String,
+    pub keys: Arc<dyn SigningKeyStore>,
+}
 
-    runtime::spawn_blocking(move || async move {
-        let cancelled = cancellation.cancelled();
-        let work = install(source, options, device, progress, cancellation);
-        match select(Box::pin(work), Box::pin(cancelled)).await {
-            Either::Left((result, _)) => result,
-            Either::Right(_) => Err(SideroadError::Cancelled),
-        }
-    })
-    .await
+#[uniffi::export]
+impl Backend {
+    /// Signs the package with the options, then installs it on the device or
+    /// exports it.
+    ///
+    /// `account` is required to sign with an Apple Account. `device_id` is
+    /// required to install, and to register the device with the account.
+    ///
+    /// Fails with [`SideroadError::Cancelled`] when `cancellation` is
+    /// cancelled.
+    pub async fn install_package(
+        self: Arc<Self>,
+        package: Arc<AppPackage>,
+        options: SigningOptions,
+        account: Option<SigningAccount>,
+        device_id: Option<u32>,
+        progress: Arc<dyn InstallProgress>,
+        cancellation: Arc<InstallCancellation>,
+    ) -> Result<InstallResult> {
+        let device = device_id.map(devices::device).transpose()?;
+        let options = options.to_signer_options(package.app());
+        let source = package.package()?;
+
+        runtime::spawn_blocking(move || async move {
+            let cancelled = cancellation.cancelled();
+            let work = install(
+                &self,
+                source,
+                options,
+                account,
+                device,
+                progress,
+                cancellation,
+            );
+            match select(Box::pin(work), Box::pin(cancelled)).await {
+                Either::Left((result, _)) => result,
+                Either::Right(_) => Err(SideroadError::Cancelled),
+            }
+        })
+        .await
+    }
 }
 
 async fn install(
+    backend: &Backend,
     source: Package,
     mut options: SignerOptions,
+    account: Option<SigningAccount>,
     device: Option<Device>,
     progress: Arc<dyn InstallProgress>,
     cancellation: Arc<InstallCancellation>,
@@ -153,10 +178,21 @@ async fn install(
     let bundle: Bundle = match options.mode {
         SignerMode::Pem => {
             report(InstallStep::CheckingAccount, 0.05);
-            let account = accounts::selected_account()?;
-            let (session, team_id) = accounts::developer_session(&account).await?;
+            let account = account.ok_or(SideroadError::NoAccount)?;
+            let team_id = account.team_id.clone();
+            let (session, team_name) = backend
+                .developer_session(&account.credentials, &team_id)
+                .await?;
 
-            let identity = accounts::signing_identity(&account, &session, &team_id, false).await?;
+            let identity = accounts::signing_identity(
+                &session,
+                &account.credentials,
+                &team_id,
+                Some(team_name.clone()),
+                account.keys.as_ref(),
+                false,
+            )
+            .await?;
 
             if let Some(device) = &device {
                 report(InstallStep::RegisteringDevice, 0.15);
@@ -173,10 +209,17 @@ async fn install(
             signer
                 .modify_bundle(&bundle, &Some(team_id.clone()))
                 .await?;
-            if let Err(error) = signer.register_bundle(&bundle, &session, &team_id).await {
+            if let Err(error) =
+                signer.register_bundle(&bundle, &session, &team_id).await
+            {
                 return Err(match SideroadError::from(error) {
                     SideroadError::AppIdLimitReached { .. } => {
-                        accounts::app_id_limit_reached(&account, &session, &team_id).await
+                        accounts::app_id_limit_reached(
+                            &session,
+                            &team_id,
+                            Some(team_name),
+                        )
+                        .await
                     }
                     error => error,
                 });
@@ -226,7 +269,9 @@ async fn install(
                         // The device installs the app: too late to cancel.
                         cancellation.lock();
                         async move {
-                            let fraction = 0.6 + 0.4 * f64::from(percent.clamp(0, 100)) / 100.0;
+                            let fraction = 0.6
+                                + 0.4 * f64::from(percent.clamp(0, 100))
+                                    / 100.0;
                             progress.update(InstallStep::Installing, fraction);
                         }
                     })
@@ -239,7 +284,8 @@ async fn install(
                 return Err(SideroadError::Cancelled);
             }
             report(InstallStep::Exporting, 0.8);
-            let path = source.get_archive_based_on_path(&bundle.bundle_dir())?;
+            let path =
+                source.get_archive_based_on_path(&bundle.bundle_dir())?;
             result.exported_path = Some(path.to_string_lossy().into_owned());
         }
     }

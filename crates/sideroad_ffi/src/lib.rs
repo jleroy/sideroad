@@ -29,7 +29,7 @@ pub fn initialize(locale: String) {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
-/// Returns the directory holding the accounts, keys and certificates.
+/// Returns the directory holding the anisette data and the pairing records.
 #[uniffi::export]
 pub fn data_directory() -> String {
     sideroad_store::get_data_path()

@@ -26,9 +26,15 @@ struct PresentedError: Identifiable {
     }
 
     /// `suggestion` follows the description of the error, after a blank line.
-    init(title: String, error: any Error, suggestion: String? = nil) {
+    /// `account` is the account the failed operation acted on.
+    init(
+        title: String,
+        error: any Error,
+        suggestion: String? = nil,
+        account: Account? = nil
+    ) {
         self.title = title
-        let message = Self.message(for: error)
+        let message = Self.message(for: error, account: account)
         self.message = suggestion.map { "\(message)\n\n\($0)" } ?? message
         self.needsAccount = (error as? SideroadError) == .NoAccount
         if case .AppIdLimitReached = error as? SideroadError {
@@ -41,14 +47,17 @@ struct PresentedError: Identifiable {
         } else {
             self.showsCertificates = false
         }
-        if case .SessionExpired(_, let email) = error as? SideroadError, !email.isEmpty {
-            self.signInAgainEmail = email
+        if (error as? SideroadError) == .SessionExpired, let account {
+            self.signInAgainEmail = account.name
         } else {
             self.signInAgainEmail = nil
         }
     }
 
-    private static func message(for error: any Error) -> String {
+    private static func message(
+        for error: any Error,
+        account: Account?
+    ) -> String {
         guard let error = error as? SideroadError else {
             return error.localizedDescription
         }
@@ -79,12 +88,12 @@ struct PresentedError: Identifiable {
                 String(localized: "The team \(teamID) has reached its limit of development certificates.")
             }
             return limit + " " + String(localized: "Revoke a certificate that is no longer used, then try again.")
-        case .SessionExpired(_, let email):
-            return email.isEmpty
-                ? String(localized: "Your session has expired. Please sign in again and try again.")
-                : String(localized: "Your session for “\(email)” has expired. Please sign in again and try again.")
-        case .AccountNotFound:
-            return String(localized: "The Apple Account was not found.")
+        case .SessionExpired:
+            return if let name = account?.name {
+                String(localized: "Your session for “\(name)” has expired. Please sign in again and try again.")
+            } else {
+                String(localized: "Your session has expired. Please sign in again and try again.")
+            }
         case .InvalidAnisetteServer:
             return String(localized: "Enter an address that starts with https://.")
         case .NoTeam:

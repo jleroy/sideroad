@@ -87,14 +87,20 @@ final class SigningSession {
     }
 
     /// Signs the app, then installs it on the device.
-    func install(on device: DeviceInfo) {
+    func install(on device: DeviceInfo, accounts: AccountsModel) {
         var options = options
         options.action = .install
-        run(options, deviceID: device.id, deviceName: device.displayName, destination: nil)
+        run(
+            options,
+            accounts: accounts,
+            deviceID: device.id,
+            deviceName: device.displayName,
+            destination: nil
+        )
     }
 
     /// Asks where to save the app, then signs it and saves it there.
-    func export(registeringOn device: DeviceInfo?) {
+    func export(registeringOn device: DeviceInfo?, accounts: AccountsModel) {
         guard !isWorking else { return }
 
         let panel = NSSavePanel()
@@ -114,6 +120,7 @@ final class SigningSession {
             options.action = .export
             run(
                 options,
+                accounts: accounts,
                 deviceID: device?.kind == .mac ? nil : device?.id,
                 deviceName: nil,
                 destination: destination
@@ -133,6 +140,7 @@ final class SigningSession {
 
     private func run(
         _ options: SigningOptions,
+        accounts: AccountsModel,
         deviceID: UInt32?,
         deviceName: String?,
         destination: URL?
@@ -153,12 +161,16 @@ final class SigningSession {
             }
         }
 
+        let backend = accounts.backend
+        let signingAccount = accounts.signingAccount
+
         Task {
             defer { continuation.finish() }
             do {
-                let result = try await installPackage(
+                let result = try await backend.installPackage(
                     package: package,
                     options: options,
+                    account: try accounts.signingContext(),
                     deviceId: deviceID,
                     progress: progress,
                     cancellation: cancellation
@@ -177,7 +189,8 @@ final class SigningSession {
                 presentedError = PresentedError(
                     title: deviceName.map { String(localized: "The app could not be installed on “\($0)”.") }
                         ?? String(localized: "The app could not be exported."),
-                    error: error
+                    error: error,
+                    account: signingAccount
                 )
             }
         }

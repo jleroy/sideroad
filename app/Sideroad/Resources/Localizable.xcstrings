@@ -2047,16 +2047,6 @@
         }
       }
     },
-    "The Apple Account was not found." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le compte Apple est introuvable."
-          }
-        }
-      }
-    },
     "The apps of “%@” could not be listed." : {
       "localizations" : {
         "fr" : {
@@ -2189,16 +2179,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’équipe %@ n’est plus disponible. Choisissez une autre équipe."
-          }
-        }
-      }
-    },
-    "The team could not be changed." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’équipe n’a pas pu être modifiée."
           }
         }
       }

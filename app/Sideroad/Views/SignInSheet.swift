@@ -41,8 +41,8 @@ struct SignInSheet: View {
                     .disabled(!model.canSubmitCode)
                 } else {
                     Button("Sign In") {
-                        model.signIn { account in
-                            accounts.didSignIn(account)
+                        model.signIn(backend: accounts.backend) { account in
+                            try accounts.didSignIn(account)
                             dismiss()
                         }
                     }
@@ -190,7 +190,10 @@ private final class SignInModel {
         !isWorking && code.filter(\.isNumber).count == 6
     }
 
-    func signIn(completion: @escaping (AccountInfo) -> Void) {
+    func signIn(
+        backend: Backend,
+        completion: @escaping (SignedInAccount) throws -> Void
+    ) {
         guard canSignIn else { return }
         isWorking = true
         let email = email.trimmingCharacters(in: .whitespaces)
@@ -202,12 +205,12 @@ private final class SignInModel {
                 task = nil
             }
             do {
-                let account = try await Sideroad.signIn(
+                let account = try await backend.signIn(
                     email: email,
                     password: password,
                     prompt: TwoFactorForwarder(model: self)
                 )
-                completion(account)
+                try completion(account)
             } catch SideroadError.Cancelled {
             } catch SideroadError.AppleAuthentication(_, let message) {
                 // Apple explains its own errors: no suggestion is needed.

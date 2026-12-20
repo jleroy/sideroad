@@ -10,22 +10,16 @@ pub enum SideroadError {
     /// No Apple Account is set up to sign apps.
     #[error("Add an Apple Account in the settings first.")]
     NoAccount,
-    /// No account matches the given identifier.
-    #[error("The account was not found.")]
-    AccountNotFound,
     /// Apple no longer accepts the saved session of the account, such as
     /// after the anisette data was reset (Apple's error 1100): it must sign
-    /// in again.
-    #[error("Your session for “{email}” has expired. Please sign in again and try again.")]
-    SessionExpired {
-        /// Account whose session expired, if known: empty otherwise.
-        account_id: String,
-        /// Name of the account, if known.
-        email: String,
-    },
+    /// in again. The app knows which account it was.
+    #[error("Your session has expired. Please sign in again and try again.")]
+    SessionExpired,
     /// The free account registered its maximum of 10 App IDs in the last 7
     /// days (Apple's error 9120).
-    #[error("The team has registered the maximum of 10 App IDs in the last 7 days.")]
+    #[error(
+        "The team has registered the maximum of 10 App IDs in the last 7 days."
+    )]
     AppIdLimitReached {
         /// Team that registered the App IDs, if known: empty otherwise.
         team_id: String,
@@ -79,11 +73,15 @@ pub enum SideroadError {
     AppleServersUnreachable,
     /// The device has the maximum of 3 apps installed with a free Apple
     /// Account.
-    #[error("This device has reached the limit of 3 apps installed with a free Apple Account.")]
+    #[error(
+        "This device has reached the limit of 3 apps installed with a free Apple Account."
+    )]
     FreeAppLimitReached,
     /// An app extension installed on the device already uses the bundle
     /// identifier of the app.
-    #[error("An app's extension installed on the device already uses this bundle identifier.")]
+    #[error(
+        "An app's extension installed on the device already uses this bundle identifier."
+    )]
     BundleIdentifierConflict,
     /// A background task stopped without finishing, such as after a panic.
     #[error("The operation stopped unexpectedly: {details}")]
@@ -97,17 +95,6 @@ impl SideroadError {
     pub(crate) fn failed(message: impl ToString) -> Self {
         Self::Failed {
             message: message.to_string(),
-        }
-    }
-
-    /// Tells which account an expired session belongs to.
-    pub(crate) fn for_account(self, account: &sideroad_store::GsaAccount) -> Self {
-        match self {
-            Self::SessionExpired { .. } => Self::SessionExpired {
-                account_id: account.adsid().clone(),
-                email: account.email().clone(),
-            },
-            error => error,
         }
     }
 
@@ -155,22 +142,27 @@ impl From<sideroad_core::Error> for SideroadError {
             },
             sideroad_core::Error::DeveloperApi {
                 result_code: 1100, ..
-            } => Self::SessionExpired {
-                account_id: String::new(),
-                email: String::new(),
-            },
-            sideroad_core::Error::CertificateLimitReached => Self::CertificateLimitReached {
-                team_id: String::new(),
-                team_name: None,
-            },
+            } => Self::SessionExpired,
+            sideroad_core::Error::CertificateLimitReached => {
+                Self::CertificateLimitReached {
+                    team_id: String::new(),
+                    team_name: None,
+                }
+            }
             sideroad_core::Error::AppleAuthentication(code, message) => {
                 Self::AppleAuthentication { code, message }
             }
-            sideroad_core::Error::AnisetteTimeout => Self::AnisetteServerUnreachable,
-            sideroad_core::Error::Anisette(_) if error.is_connection_failure() => {
+            sideroad_core::Error::AnisetteTimeout => {
                 Self::AnisetteServerUnreachable
             }
-            error if error.is_connection_failure() => Self::AppleServersUnreachable,
+            sideroad_core::Error::Anisette(_)
+                if error.is_connection_failure() =>
+            {
+                Self::AnisetteServerUnreachable
+            }
+            error if error.is_connection_failure() => {
+                Self::AppleServersUnreachable
+            }
             error => Self::failed(error),
         }
     }

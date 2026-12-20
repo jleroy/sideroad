@@ -17,7 +17,6 @@ struct SettingsView: View {
             }
         }
         .frame(width: 640)
-        .onAppear { accounts.reload() }
         // "Add an Account…" in the main window.
         .onChange(of: accounts.isSigningIn, initial: true) {
             if accounts.isSigningIn { tab = .accounts }
@@ -59,7 +58,7 @@ private enum SettingsTab: Hashable {
 
 private struct AccountsSettings: View {
     @Bindable var model: AccountsModel
-    @State private var accountToRemove: AccountInfo?
+    @State private var accountToRemove: Account?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -132,7 +131,7 @@ private struct AccountsSettings: View {
         }
         .frame(height: 340)
         .confirmationDialog(
-            "Remove “\(accountToRemove?.email ?? "")” from This Mac?",
+            "Remove “\(accountToRemove?.name ?? "")” from This Mac?",
             isPresented: Binding(
                 get: { accountToRemove != nil },
                 set: { if !$0 { accountToRemove = nil } }
@@ -150,13 +149,13 @@ private struct AccountsSettings: View {
 }
 
 private struct AccountRow: View {
-    let account: AccountInfo
+    let account: Account
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(account.displayName)
                 .lineLimit(1)
-            Text(account.email)
+            Text(account.name)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -167,7 +166,7 @@ private struct AccountRow: View {
 
 private struct AccountDetail: View {
     @Bindable var model: AccountsModel
-    let account: AccountInfo
+    let account: Account
     /// Team shown, which doesn't change the team used for signing.
     @State private var selectedTeamID: String?
 
@@ -274,13 +273,6 @@ struct RefreshButton: View {
         .buttonStyle(.borderless)
         .foregroundStyle(.secondary)
         .help(title)
-    }
-}
-
-extension AccountInfo {
-    /// First name, or the email address when Apple didn't give one.
-    var displayName: String {
-        firstName.isEmpty ? email : firstName
     }
 }
 

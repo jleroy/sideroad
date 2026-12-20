@@ -68,6 +68,7 @@ struct PackageEditor: View {
 /// Result or progress of the last installation, and the buttons to start one.
 private struct StatusBar: View {
     @Environment(AppModel.self) private var model
+    @Environment(AccountsModel.self) private var accounts
     let session: SigningSession
 
     var body: some View {
@@ -107,12 +108,15 @@ private struct StatusBar: View {
 
             if !session.isWorking {
                 Button("Export…") {
-                    session.export(registeringOn: model.selectedDevice)
+                    session.export(
+                        registeringOn: model.selectedDevice,
+                        accounts: accounts
+                    )
                 }
                 .help("Sign the app and save it as an .ipa file")
                 Button("Install") {
                     if let device = model.selectedDevice {
-                        session.install(on: device)
+                        session.install(on: device, accounts: accounts)
                     }
                 }
                 .keyboardShortcut(.defaultAction)
@@ -423,8 +427,8 @@ private struct TeamPicker: View {
             if accounts.accounts.isEmpty {
                 Text(String(localized: "None (Team)", defaultValue: "None", comment: "No team to sign with.")).tag(Choice?.none)
             }
-            ForEach(accounts.accounts, id: \.id) { account in
-                Section(account.email) {
+            ForEach(accounts.accounts) { account in
+                Section(account.name) {
                     ForEach(account.teams, id: \.id) { team in
                         Text("\(team.name) (\(team.id))")
                             .tag(Choice?.some(.team(accountID: account.id, id: team.id)))
@@ -451,14 +455,7 @@ private struct TeamPicker: View {
             switch choice {
             case .team(let accountID, let id):
                 guard let account = accounts.accounts.first(where: { $0.id == accountID }) else { return }
-                do {
-                    try accounts.selectTeam(id, of: account)
-                } catch {
-                    session.presentedError = PresentedError(
-                        title: String(localized: "The team could not be changed."),
-                        error: error
-                    )
-                }
+                accounts.selectTeam(id, of: account)
             case .addAccount:
                 openSettings()
                 accounts.isSigningIn = true

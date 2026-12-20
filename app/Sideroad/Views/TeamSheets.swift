@@ -5,7 +5,7 @@ import SwiftUI
 /// of every 7 days.
 struct AppIDsSheet: View {
     let model: AccountsModel
-    let account: AccountInfo
+    let account: Account
     let team: TeamInfo
     @State private var appIDToDelete: AppIdInfo?
 
@@ -94,7 +94,7 @@ struct AppIDsSheet: View {
 struct DevicesSheet: View {
     @Environment(AppModel.self) private var app
     let model: AccountsModel
-    let account: AccountInfo
+    let account: Account
     let team: TeamInfo
 
     var body: some View {
@@ -183,7 +183,7 @@ struct DevicesSheet: View {
 /// must be revoked when the limit is reached.
 struct CertificatesSheet: View {
     let model: AccountsModel
-    let account: AccountInfo
+    let account: Account
     let team: TeamInfo
     @State private var certificateToRevoke: CertificateInfo?
 

@@ -33,7 +33,9 @@ pub struct CertificateIdentity {
 
 impl CertificateIdentity {
     // Use for cli context or if you actually store pems? why would you do that though
-    pub async fn new_with_paths(paths: Option<Vec<PathBuf>>) -> Result<Self, Error> {
+    pub async fn new_with_paths(
+        paths: Option<Vec<PathBuf>>,
+    ) -> Result<Self, Error> {
         let mut cert = Self {
             cert: None,
             key: None,
@@ -53,6 +55,8 @@ impl CertificateIdentity {
         Ok(cert)
     }
 
+    /// Gets the certificate of the team on disk, under
+    /// `<config_path>/keys/<team_id>/key.pem`, creating it if needed.
     pub async fn new_with_session(
         session: &DeveloperSession,
         config_path: PathBuf,
@@ -60,9 +64,39 @@ impl CertificateIdentity {
         team_id: &String,
         is_export: bool,
     ) -> Result<Self, Error> {
-        let machine_name = machine_name.unwrap_or_else(|| MACHINE_NAME.to_string());
+        let key_path = Self::key_dir(config_path, team_id)?.join("key.pem");
+        let key = if key_path.exists() {
+            Some(fs::read_to_string(&key_path)?)
+        } else {
+            None
+        };
+        let (identity, new_key) = Self::new_with_key(
+            session,
+            key.as_deref(),
+            machine_name,
+            team_id,
+            is_export,
+        )
+        .await?;
+        if let Some(new_key) = new_key {
+            fs::write(&key_path, new_key)?;
+        }
+        Ok(identity)
+    }
 
-        let key_path = Self::key_dir(config_path, &team_id)?.join("key.pem");
+    /// Gets the certificate of the team whose private key is `key`, or
+    /// creates a new one when there's no key or no certificate matches it.
+    /// Returns the identity, and the private key of the new certificate if
+    /// one was created.
+    pub async fn new_with_key(
+        session: &DeveloperSession,
+        key: Option<&str>,
+        machine_name: Option<String>,
+        team_id: &String,
+        is_export: bool,
+    ) -> Result<(Self, Option<String>), Error> {
+        let machine_name =
+            machine_name.unwrap_or_else(|| MACHINE_NAME.to_string());
 
         let mut identity = Self {
             cert: None,
@@ -73,62 +107,39 @@ impl CertificateIdentity {
             new: false,
         };
 
-        // To same some unnecessary requests, we're going to list our certificates first here
-        // then pass them into the necessary functions that need it, if the functions absolutely
-        // need to request certificates (after submitting a CSR, for example), they can do so
-        let certs = session.v1_list_certs(&team_id).await?;
+        let certs = session.v1_list_certs(team_id).await?;
 
-        // Only the key will be written to disk, certificate can just be gotten via the request
-        // request we've made, by trying to match our public key with the requests public key
-        let key_pair: [Vec<u8>; 2] = if key_path.exists() {
-            let key_string = fs::read_to_string(&key_path)?;
-            let priv_key = RsaPrivateKey::from_pkcs8_pem(&key_string)?;
-
-            if let Some(certificate) = identity.find_certificate(certs.clone(), &priv_key).await? {
-                let cert_pem = encode_string(
-                    "CERTIFICATE",
-                    LineEnding::LF,
-                    &certificate.content().ok_or(Error::CertificatePemMissing)?,
-                )
-                .unwrap();
-                let key_pem = priv_key.to_pkcs8_pem(Default::default())?.to_string();
-
-                [cert_pem.into_bytes(), key_pem.into_bytes()]
-            } else {
-                let (certificate, priv_key) = identity
-                    .request_new_certificate(session, team_id, &machine_name)
-                    .await?;
-
-                let cert_pem = encode_string(
-                    "CERTIFICATE",
-                    LineEnding::LF,
-                    &certificate.content().ok_or(Error::CertificatePemMissing)?,
-                )
-                .unwrap();
-                let key_pem = priv_key.to_pkcs8_pem(Default::default())?.to_string();
-
-                fs::write(&key_path, &key_pem)?;
-                identity.new = true;
-                [cert_pem.into_bytes(), key_pem.into_bytes()]
+        // The key may no longer match a certificate: it was revoked.
+        let existing = match key {
+            Some(key) => {
+                let priv_key = RsaPrivateKey::from_pkcs8_pem(key)?;
+                identity
+                    .find_certificate(certs, &priv_key)
+                    .await?
+                    .map(|certificate| (certificate, priv_key))
             }
-        } else {
-            let (cert, priv_key) = identity
-                .request_new_certificate(session, team_id, &machine_name)
-                .await?;
-            let cert_pem = encode_string(
-                "CERTIFICATE",
-                LineEnding::LF,
-                &cert.content().ok_or(Error::CertificatePemMissing)?,
-            )
-            .unwrap();
-            let key_pem = priv_key.to_pkcs8_pem(Default::default())?.to_string();
-
-            fs::write(&key_path, &key_pem)?;
-            identity.new = true;
-            [cert_pem.into_bytes(), key_pem.into_bytes()]
+            None => None,
+        };
+        let (certificate, priv_key) = match existing {
+            Some(existing) => existing,
+            None => {
+                identity.new = true;
+                identity
+                    .request_new_certificate(session, team_id, &machine_name)
+                    .await?
+            }
         };
 
-        // TODO: this may be horrendious
+        let cert_pem = encode_string(
+            "CERTIFICATE",
+            LineEnding::LF,
+            &certificate.content().ok_or(Error::CertificatePemMissing)?,
+        )
+        .map_err(|e| Error::Certificate(e.to_string()))?;
+        let key_pem = priv_key.to_pkcs8_pem(Default::default())?.to_string();
+        let new_key = identity.new.then(|| key_pem.clone());
+        let key_pair = [cert_pem.into_bytes(), key_pem.into_bytes()];
+
         if let Some(p12_data) = identity.create_pkcs12(&key_pair, is_export) {
             identity.p12_data = Some(p12_data);
         }
@@ -137,7 +148,7 @@ impl CertificateIdentity {
             identity.resolve_certificate_from_contents(pem)?;
         }
 
-        Ok(identity)
+        Ok((identity, new_key))
     }
 
     // <config_path>/keys/<team_id>
@@ -162,7 +173,11 @@ impl CertificateIdentity {
     // just another unnecessary dependency, but the p12 crate that applecodesign-rs
     // uses has no support for modern encryption, hopefully this doesn't add that
     // much more bloat
-    pub fn create_pkcs12(&self, data: &[Vec<u8>; 2], is_export: bool) -> Option<Vec<u8>> {
+    pub fn create_pkcs12(
+        &self,
+        data: &[Vec<u8>; 2],
+        is_export: bool,
+    ) -> Option<Vec<u8>> {
         let cert_der = pem::parse(&data[0]).ok()?.contents().to_vec();
         let key_der = pem::parse(&data[1]).ok()?.contents().to_vec();
 
@@ -176,7 +191,11 @@ impl CertificateIdentity {
             hash[..8].to_vec()
         };
 
-        let key_chain = p12_keystore::PrivateKeyChain::new(key_der, local_key_id, vec![cert]);
+        let key_chain = p12_keystore::PrivateKeyChain::new(
+            key_der,
+            local_key_id,
+            vec![cert],
+        );
 
         let mut keystore = p12_keystore::KeyStore::new();
         keystore.add_entry(
@@ -198,21 +217,26 @@ impl CertificateIdentity {
     }
 
     // applecodesign-rs needs our contents as strings to sign
-    fn resolve_certificate_from_contents(&mut self, contents: Vec<u8>) -> Result<(), Error> {
+    fn resolve_certificate_from_contents(
+        &mut self,
+        contents: Vec<u8>,
+    ) -> Result<(), Error> {
         for pem in pem::parse_many(contents).map_err(Error::Pem)? {
             match pem.tag() {
                 "CERTIFICATE" => {
-                    self.cert = Some(CapturedX509Certificate::from_der(pem.contents())?);
+                    self.cert = Some(CapturedX509Certificate::from_der(
+                        pem.contents(),
+                    )?);
                 }
                 "PRIVATE KEY" => {
-                    self.key = Some(Box::new(InMemoryPrivateKey::from_pkcs8_der(
-                        pem.contents(),
-                    )?));
+                    self.key = Some(Box::new(
+                        InMemoryPrivateKey::from_pkcs8_der(pem.contents())?,
+                    ));
                 }
                 "RSA PRIVATE KEY" => {
-                    self.key = Some(Box::new(InMemoryPrivateKey::from_pkcs1_der(
-                        pem.contents(),
-                    )?));
+                    self.key = Some(Box::new(
+                        InMemoryPrivateKey::from_pkcs1_der(pem.contents())?,
+                    ));
                 }
                 tag => log::debug!("(unhandled PEM tag {}; ignoring)", tag),
             }
@@ -249,7 +273,8 @@ impl CertificateIdentity {
         certs: Vec<Certificate>,
         priv_key: &RsaPrivateKey,
     ) -> Result<Option<Certificate>, Error> {
-        let pub_key_der_obj = priv_key.to_public_key().to_pkcs1_der()?.as_bytes().to_vec();
+        let pub_key_der_obj =
+            priv_key.to_public_key().to_pkcs1_der()?.as_bytes().to_vec();
 
         for cert in certs {
             if let Some(cert_content) = &cert.content() {
@@ -263,16 +288,13 @@ impl CertificateIdentity {
         Ok(None)
     }
 
-    /// Identifier of the certificate whose private key Sideroad keeps on
-    /// this Mac for the team, if it is among `certs`.
-    pub fn local_certificate_id(
-        config_path: PathBuf,
-        team_id: &String,
+    /// Identifier of the certificate whose private key is `key`, if it is
+    /// among `certs`.
+    pub fn certificate_id_with_key(
+        key: &str,
         certs: &[Certificate],
     ) -> Option<String> {
-        let key_path = config_path.join("keys").join(team_id).join("key.pem");
-        let key_string = fs::read_to_string(key_path).ok()?;
-        let priv_key = RsaPrivateKey::from_pkcs8_pem(&key_string).ok()?;
+        let priv_key = RsaPrivateKey::from_pkcs8_pem(key).ok()?;
         Self::certificate_with_key(certs.to_vec(), &priv_key)
             .ok()
             .flatten()
@@ -300,7 +322,8 @@ impl CertificateIdentity {
         dn.push(DnType::OrganizationName, "ORGNIZATION");
         dn.push(DnType::CommonName, "CN");
 
-        let cert_csr = rcgen::Certificate::from_params(params)?.serialize_request_pem()?;
+        let cert_csr =
+            rcgen::Certificate::from_params(params)?.serialize_request_pem()?;
 
         // Apple limits the number of development certificates. Revoking one
         // could break the apps signed with it, or the tools using it (Xcode,
@@ -311,7 +334,9 @@ impl CertificateIdentity {
         {
             Ok(certificate) => certificate,
             // 7460 is for too many certificates (I think)
-            Err(Error::DeveloperApi { result_code, .. }) if result_code == 7460 => {
+            Err(Error::DeveloperApi { result_code, .. })
+                if result_code == 7460 =>
+            {
                 return Err(Error::CertificateLimitReached);
             }
             Err(e) => return Err(e),
@@ -333,10 +358,13 @@ impl CertificateIdentity {
         &'slf self,
         settings: &'settings mut SigningSettings<'slf>,
     ) -> Result<(), Error> {
-        let signing_cert = self.cert.clone().ok_or(Error::CertificatePemMissing)?;
-        let signing_key = self.key.as_ref().ok_or(Error::CertificatePemMissing)?;
+        let signing_cert =
+            self.cert.clone().ok_or(Error::CertificatePemMissing)?;
+        let signing_key =
+            self.key.as_ref().ok_or(Error::CertificatePemMissing)?;
 
-        settings.set_signing_key(signing_key.as_key_info_signer(), signing_cert);
+        settings
+            .set_signing_key(signing_key.as_key_info_signer(), signing_cert);
         settings.chain_apple_certificates();
         settings.set_team_id_from_signing_certificate();
 

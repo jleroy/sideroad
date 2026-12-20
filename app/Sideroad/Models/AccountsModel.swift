@@ -3,11 +3,14 @@ import Observation
 import UniformTypeIdentifiers
 
 /// Apple Accounts saved on this Mac, shared by the main window and the
-/// settings.
+/// settings. Their tokens and keys are in the Keychain, the rest in the user
+/// defaults.
 @MainActor
 @Observable
 final class AccountsModel {
-    private(set) var accounts: [AccountInfo] = []
+    private(set) var accounts: [Account] = []
+    /// Account used to sign apps.
+    private(set) var signingAccountID: String?
     /// Identifier of the account shown in the settings.
     var selectedID: String?
     /// Whether the sign-in sheet is shown in the settings.
@@ -17,53 +20,106 @@ final class AccountsModel {
 
     /// Accounts whose teams are being asked to Apple.
     private(set) var refreshingTeams: Set<String> = []
-    /// Accounts saved before the teams were, refreshed once automatically.
-    private var refreshedMissingTeams: Set<String> = []
 
     /// Team whose certificate is being exported.
     private(set) var exportingTeamID: String?
 
     var presentedError: PresentedError?
 
-    var selectedAccount: AccountInfo? {
+    /// Talks to Apple; replaced when the Anisette server changes or its data
+    /// is reset.
+    private(set) var backend: Backend
+    let secrets = SecretStore()
+
+    private enum DefaultsKey {
+        static let accounts = "accounts"
+        static let signingAccountID = "signingAccountID"
+        static let anisetteServer = "anisetteServer"
+    }
+
+    private let defaults = UserDefaults.standard
+
+    var selectedAccount: Account? {
         accounts.first { $0.id == selectedID }
     }
 
     /// Account used to sign apps.
-    var signingAccount: AccountInfo? {
-        accounts.first(where: \.isSelected)
+    var signingAccount: Account? {
+        accounts.first { $0.id == signingAccountID }
     }
 
     init() {
-        reload()
+        let server = UserDefaults.standard.string(
+            forKey: DefaultsKey.anisetteServer
+        )
+        backend = (try? Backend(anisetteServer: server))
+            ?? (try! Backend(anisetteServer: nil))
+        load()
+        selectedID = (signingAccount ?? accounts.first)?.id
     }
 
-    func reload() {
-        do {
-            accounts = try Sideroad.accounts()
-        } catch {
-            presentedError = PresentedError(
-                title: String(localized: "The accounts could not be loaded."),
-                error: error
-            )
+    // MARK: Saving
+
+    private func load() {
+        if let data = defaults.data(forKey: DefaultsKey.accounts) {
+            do {
+                accounts = try JSONDecoder().decode([Account].self, from: data)
+            } catch {
+                presentedError = PresentedError(
+                    title: String(localized: "The accounts could not be loaded."),
+                    error: error
+                )
+            }
         }
-        if selectedAccount == nil {
-            selectedID = (signingAccount ?? accounts.first)?.id
+        signingAccountID = defaults.string(forKey: DefaultsKey.signingAccountID)
+    }
+
+    private func save() {
+        accounts.sort {
+            $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
-        for account in accounts where account.teams.isEmpty
-            && !refreshedMissingTeams.contains(account.id)
-        {
-            refreshedMissingTeams.insert(account.id)
-            Task { await refreshTeams(of: account) }
+        if let data = try? JSONEncoder().encode(accounts) {
+            defaults.set(data, forKey: DefaultsKey.accounts)
         }
+        defaults.set(signingAccountID, forKey: DefaultsKey.signingAccountID)
+    }
+
+    /// What Apple needs to act on behalf of the account. Fails with an
+    /// expired session when the token is missing.
+    func credentials(of account: Account) throws -> AccountCredentials {
+        guard let token = try secrets.gsToken(adsid: account.id) else {
+            throw SideroadError.SessionExpired
+        }
+        return AccountCredentials(adsid: account.id, gsToken: token)
+    }
+
+    /// The account and team that sign apps, or `nil` without an account.
+    func signingContext() throws -> SigningAccount? {
+        guard let account = signingAccount else { return nil }
+        return SigningAccount(
+            credentials: try credentials(of: account),
+            teamId: account.signingTeamID ?? "",
+            keys: secrets
+        )
     }
 
     // MARK: Accounts
 
-    func remove(_ account: AccountInfo) {
-        perform(String(localized: "The account could not be removed.")) {
-            try removeAccount(accountId: account.id)
+    func remove(_ account: Account) {
+        do {
+            try secrets.removeAccount(adsid: account.id)
+        } catch {
+            presentedError = PresentedError(
+                title: String(localized: "The account could not be removed."),
+                error: error
+            )
+            return
         }
+        accounts.removeAll { $0.id == account.id }
+        if signingAccountID == account.id {
+            signingAccountID = accounts.first?.id
+        }
+        save()
         if selectedID == account.id {
             selectedID = (signingAccount ?? accounts.first)?.id
         }
@@ -76,38 +132,63 @@ final class AccountsModel {
         isSigningIn = true
     }
 
-    /// Shows the account once signed in.
-    func didSignIn(_ account: AccountInfo) {
-        reload()
-        selectedID = account.id
+    /// Saves the account signed in, used to sign apps from now on, and shows
+    /// it.
+    func didSignIn(_ signedIn: SignedInAccount) throws {
+        let adsid = signedIn.credentials.adsid
+        try secrets.saveGSToken(signedIn.credentials.gsToken, adsid: adsid)
+        let previous = accounts.first { $0.id == adsid }
+        let teamIDs = signedIn.teams.map(\.id)
+        let account = Account(
+            id: adsid,
+            name: signedIn.name,
+            firstName: signedIn.firstName,
+            teams: signedIn.teams,
+            selectedTeamID: previous?.selectedTeamID
+                .flatMap { teamIDs.contains($0) ? $0 : nil }
+        )
+        accounts.removeAll { $0.id == adsid }
+        accounts.append(account)
+        signingAccountID = adsid
+        save()
+        selectedID = adsid
     }
 
     // MARK: Teams
 
     /// Team used to sign apps with the account: the chosen one, or else the
     /// first team.
-    func teamID(of account: AccountInfo) -> String? {
-        account.selectedTeamId.isEmpty ? account.teams.first?.id : account.selectedTeamId
+    func teamID(of account: Account) -> String? {
+        account.signingTeamID
     }
 
-    /// Signs apps with this team.
-    func selectTeam(_ teamID: String, of account: AccountInfo) throws {
-        defer { reload() }
-        try Sideroad.selectTeam(accountId: account.id, teamId: teamID)
+    /// Signs apps with this team of the account.
+    func selectTeam(_ teamID: String, of account: Account) {
+        guard let index = accounts.firstIndex(where: { $0.id == account.id })
+        else { return }
+        accounts[index].selectedTeamID = teamID
+        signingAccountID = account.id
+        save()
     }
 
     /// Asks Apple for the teams of the account.
-    func refreshTeams(of account: AccountInfo) async {
+    func refreshTeams(of account: Account) async {
         guard !refreshingTeams.contains(account.id) else { return }
         refreshingTeams.insert(account.id)
         defer { refreshingTeams.remove(account.id) }
         do {
-            _ = try await Sideroad.refreshTeams(accountId: account.id)
-            reload()
+            let teams = try await backend.teams(
+                account: try credentials(of: account)
+            )
+            guard let index = accounts.firstIndex(where: { $0.id == account.id })
+            else { return }
+            accounts[index].teams = teams
+            save()
         } catch {
             presentedError = PresentedError(
-                title: String(localized: "The teams of “\(account.email)” could not be refreshed."),
-                error: error
+                title: String(localized: "The teams of “\(account.name)” could not be refreshed."),
+                error: error,
+                account: account
             )
         }
     }
@@ -122,7 +203,7 @@ final class AccountsModel {
 
         let kind: Kind
         let team: TeamInfo
-        let account: AccountInfo
+        let account: Account
 
         var id: String {
             "\(kind)/\(account.id)/\(team.id)"
@@ -163,38 +244,47 @@ final class AccountsModel {
     private(set) var loadingAppIDs: Set<String> = []
 
     /// Key of a team in `appIDs` and `devices`.
-    func teamKey(_ team: TeamInfo, of account: AccountInfo) -> String {
+    func teamKey(_ team: TeamInfo, of account: Account) -> String {
         "\(account.id)/\(team.id)"
     }
 
     /// Asks Apple for the App IDs of the team, unless they are loaded and
     /// `reload` is false.
-    func loadAppIDs(of team: TeamInfo, account: AccountInfo, reload: Bool = false) async {
+    func loadAppIDs(of team: TeamInfo, account: Account, reload: Bool = false) async {
         let key = teamKey(team, of: account)
         guard reload || appIDs[key] == nil, !loadingAppIDs.contains(key) else { return }
         loadingAppIDs.insert(key)
         defer { loadingAppIDs.remove(key) }
         setLoadingFailed(false, .appIDs, key: key)
         do {
-            appIDs[key] = try await Sideroad.appIds(accountId: account.id, teamId: team.id)
+            appIDs[key] = try await backend.appIds(
+                account: try credentials(of: account),
+                teamId: team.id
+            )
         } catch {
             setLoadingFailed(true, .appIDs, key: key)
             presentedError = PresentedError(
                 title: String(localized: "The App IDs of “\(team.name)” could not be loaded."),
-                error: error
+                error: error,
+                account: account
             )
         }
     }
 
-    func deleteAppID(_ appID: AppIdInfo, of team: TeamInfo, account: AccountInfo) async {
+    func deleteAppID(_ appID: AppIdInfo, of team: TeamInfo, account: Account) async {
         let key = teamKey(team, of: account)
         loadingAppIDs.insert(key)
         do {
-            try await Sideroad.deleteAppId(accountId: account.id, teamId: team.id, appId: appID.id)
+            try await backend.deleteAppId(
+                account: try credentials(of: account),
+                teamId: team.id,
+                appId: appID.id
+            )
         } catch {
             presentedError = PresentedError(
                 title: String(localized: "The App ID “\(appID.name)” could not be deleted."),
-                error: error
+                error: error,
+                account: account
             )
         }
         loadingAppIDs.remove(key)
@@ -209,19 +299,23 @@ final class AccountsModel {
 
     /// Asks Apple for the devices registered by the team, unless they are
     /// loaded and `reload` is false.
-    func loadDevices(of team: TeamInfo, account: AccountInfo, reload: Bool = false) async {
+    func loadDevices(of team: TeamInfo, account: Account, reload: Bool = false) async {
         let key = teamKey(team, of: account)
         guard reload || devices[key] == nil, !loadingDevices.contains(key) else { return }
         loadingDevices.insert(key)
         defer { loadingDevices.remove(key) }
         setLoadingFailed(false, .devices, key: key)
         do {
-            devices[key] = try await registeredDevices(accountId: account.id, teamId: team.id)
+            devices[key] = try await backend.registeredDevices(
+                account: try credentials(of: account),
+                teamId: team.id
+            )
         } catch {
             setLoadingFailed(true, .devices, key: key)
             presentedError = PresentedError(
                 title: String(localized: "The devices of “\(team.name)” could not be loaded."),
-                error: error
+                error: error,
+                account: account
             )
         }
     }
@@ -235,32 +329,42 @@ final class AccountsModel {
 
     /// Asks Apple for the development certificates of the team, unless they
     /// are loaded and `reload` is false.
-    func loadCertificates(of team: TeamInfo, account: AccountInfo, reload: Bool = false) async {
+    func loadCertificates(of team: TeamInfo, account: Account, reload: Bool = false) async {
         let key = teamKey(team, of: account)
         guard reload || certificates[key] == nil, !loadingCertificates.contains(key) else { return }
         loadingCertificates.insert(key)
         defer { loadingCertificates.remove(key) }
         setLoadingFailed(false, .certificates, key: key)
         do {
-            certificates[key] = try await Sideroad.certificates(accountId: account.id, teamId: team.id)
+            certificates[key] = try await backend.certificates(
+                account: try credentials(of: account),
+                teamId: team.id,
+                keys: secrets
+            )
         } catch {
             setLoadingFailed(true, .certificates, key: key)
             presentedError = PresentedError(
                 title: String(localized: "The certificates of “\(team.name)” could not be loaded."),
-                error: error
+                error: error,
+                account: account
             )
         }
     }
 
-    func revokeCertificate(_ certificate: CertificateInfo, of team: TeamInfo, account: AccountInfo) async {
+    func revokeCertificate(_ certificate: CertificateInfo, of team: TeamInfo, account: Account) async {
         let key = teamKey(team, of: account)
         loadingCertificates.insert(key)
         do {
-            try await Sideroad.revokeCertificate(accountId: account.id, teamId: team.id, id: certificate.id)
+            try await backend.revokeCertificate(
+                account: try credentials(of: account),
+                teamId: team.id,
+                id: certificate.id
+            )
         } catch {
             presentedError = PresentedError(
                 title: String(localized: "The certificate could not be revoked."),
-                error: error
+                error: error,
+                account: account
             )
         }
         loadingCertificates.remove(key)
@@ -268,12 +372,12 @@ final class AccountsModel {
     }
 
     /// Asks where to save the certificate of the team, then exports it.
-    func exportCertificate(of team: TeamInfo, account: AccountInfo) {
+    func exportCertificate(of team: TeamInfo, account: Account) {
         guard exportingTeamID == nil else { return }
 
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pkcs12]
-        panel.nameFieldStringValue = "\(account.email) \(team.id).p12"
+        panel.nameFieldStringValue = "\(account.name) \(team.id).p12"
         panel.canCreateDirectories = true
 
         Task {
@@ -287,7 +391,11 @@ final class AccountsModel {
             exportingTeamID = team.id
             defer { exportingTeamID = nil }
             do {
-                let data = try await Sideroad.exportCertificate(accountId: account.id, teamId: team.id)
+                let data = try await backend.exportCertificate(
+                    account: try credentials(of: account),
+                    teamId: team.id,
+                    keys: secrets
+                )
                 try data.write(to: destination)
             } catch SideroadError.Cancelled {
             } catch SideroadError.CertificateLimitReached(let teamID, let teamName) {
@@ -300,7 +408,8 @@ final class AccountsModel {
             } catch {
                 presentedError = PresentedError(
                     title: String(localized: "The certificate could not be exported."),
-                    error: error
+                    error: error,
+                    account: account
                 )
             }
         }
@@ -310,14 +419,19 @@ final class AccountsModel {
 
     /// Anisette server chosen in the settings; empty for the default one.
     func anisetteServer() -> String {
-        (try? Sideroad.anisetteServer()) ?? ""
+        defaults.string(forKey: DefaultsKey.anisetteServer) ?? ""
     }
 
-    /// Chooses the anisette server. Returns false if the address is not valid.
+    /// Chooses the Anisette server. Returns false if the address is not
+    /// valid.
     @discardableResult
     func setAnisetteServer(_ server: String) -> Bool {
+        var server = server.trimmingCharacters(in: .whitespaces)
+        while server.hasSuffix("/") { server.removeLast() }
         do {
-            try Sideroad.setAnisetteServer(server: server)
+            backend = try Backend(anisetteServer: server)
+            defaults.set(server.isEmpty ? nil : server,
+                         forKey: DefaultsKey.anisetteServer)
             return true
         } catch {
             presentedError = PresentedError(
@@ -329,18 +443,14 @@ final class AccountsModel {
     }
 
     func resetAnisetteData() {
-        perform(String(localized: "The Anisette data could not be reset.")) {
-            try Sideroad.resetAnisetteData()
-        }
-    }
-
-    /// Runs an action that changes the saved accounts, then reloads them.
-    private func perform(_ failureTitle: String, _ action: () throws -> Void) {
         do {
-            try action()
+            try Sideroad.resetAnisetteData()
+            backend = try Backend(anisetteServer: anisetteServer())
         } catch {
-            presentedError = PresentedError(title: failureTitle, error: error)
+            presentedError = PresentedError(
+                title: String(localized: "The Anisette data could not be reset."),
+                error: error
+            )
         }
-        reload()
     }
 }
