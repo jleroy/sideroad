@@ -36,6 +36,12 @@ struct PackageEditor: View {
                     openSettings()
                 }
                 Button("Cancel", role: .cancel) {}
+            } else if let email = error.signInAgainEmail {
+                Button("Sign In Again…") {
+                    accounts.signInAgain(email)
+                    openSettings()
+                }
+                Button("Cancel", role: .cancel) {}
             } else if error.showsAppIDs {
                 Button("OK") {}
                     .keyboardShortcut(.defaultAction)

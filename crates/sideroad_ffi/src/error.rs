@@ -13,6 +13,16 @@ pub enum SideroadError {
     /// No account matches the given identifier.
     #[error("The account was not found.")]
     AccountNotFound,
+    /// Apple no longer accepts the saved session of the account, such as
+    /// after the anisette data was reset (Apple's error 1100): it must sign
+    /// in again.
+    #[error("Your session for “{email}” has expired. Please sign in again and try again.")]
+    SessionExpired {
+        /// Account whose session expired, if known: empty otherwise.
+        account_id: String,
+        /// Name of the account, if known.
+        email: String,
+    },
     /// The free account registered its maximum of 10 App IDs in the last 7
     /// days (Apple's error 9120).
     #[error("The team has registered the maximum of 10 App IDs in the last 7 days.")]
@@ -90,6 +100,17 @@ impl SideroadError {
         }
     }
 
+    /// Tells which account an expired session belongs to.
+    pub(crate) fn for_account(self, account: &sideroad_store::GsaAccount) -> Self {
+        match self {
+            Self::SessionExpired { .. } => Self::SessionExpired {
+                account_id: account.adsid().clone(),
+                email: account.email().clone(),
+            },
+            error => error,
+        }
+    }
+
     pub(crate) fn unexpected(details: impl ToString) -> Self {
         Self::Unexpected {
             details: details.to_string(),
@@ -131,6 +152,12 @@ impl From<sideroad_core::Error> for SideroadError {
                 team_id: String::new(),
                 team_name: None,
                 next_expiration: None,
+            },
+            sideroad_core::Error::DeveloperApi {
+                result_code: 1100, ..
+            } => Self::SessionExpired {
+                account_id: String::new(),
+                email: String::new(),
             },
             sideroad_core::Error::CertificateLimitReached => Self::CertificateLimitReached {
                 team_id: String::new(),

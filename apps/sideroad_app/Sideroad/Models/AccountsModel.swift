@@ -12,6 +12,8 @@ final class AccountsModel {
     var selectedID: String?
     /// Whether the sign-in sheet is shown in the settings.
     var isSigningIn = false
+    /// Address filled in the sign-in sheet when it opens.
+    var signInEmail = ""
 
     /// Accounts whose teams are being asked to Apple.
     private(set) var refreshingTeams: Set<String> = []
@@ -65,6 +67,13 @@ final class AccountsModel {
         if selectedID == account.id {
             selectedID = (signingAccount ?? accounts.first)?.id
         }
+    }
+
+    /// Opens the sign-in sheet for an account whose session expired.
+    func signInAgain(_ email: String) {
+        presentedTeamList = nil
+        signInEmail = email
+        isSigningIn = true
     }
 
     /// Shows the account once signed in.

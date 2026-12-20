@@ -117,13 +117,15 @@ pub fn set_anisette_server(server: Option<String>) -> Result<()> {
     Ok(())
 }
 
+/// Opens a developer session, which lists the teams to test it.
 async fn open_session(account: &GsaAccount) -> Result<DeveloperSession> {
-    Ok(DeveloperSession::new_with_anisette(
+    DeveloperSession::new_with_anisette(
         account.adsid().clone(),
         account.xcode_gs_token().clone(),
         shared_anisette().await?,
     )
-    .await?)
+    .await
+    .map_err(|e| SideroadError::from(e).for_account(account))
 }
 
 /// Opens a developer session and returns it with the team to use: the
@@ -136,7 +138,11 @@ pub(crate) async fn developer_session(account: &GsaAccount) -> Result<(Developer
         shared_anisette().await?,
     )?;
 
-    let teams = session.qh_list_teams().await?.teams;
+    let teams = session
+        .qh_list_teams()
+        .await
+        .map_err(|e| SideroadError::from(e).for_account(account))?
+        .teams;
 
     // Keep the saved teams up to date for the team menu.
     let saved: Vec<GsaTeam> = teams.iter().map(GsaTeam::from).collect();

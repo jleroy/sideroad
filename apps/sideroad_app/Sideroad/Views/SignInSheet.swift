@@ -53,6 +53,9 @@ struct SignInSheet: View {
             .padding(20)
         }
         .frame(width: 420)
+        .onAppear {
+            model.email = accounts.signInEmail
+        }
         .alert(
             model.presentedError?.title ?? "",
             isPresented: Binding(
