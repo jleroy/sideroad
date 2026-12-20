@@ -73,12 +73,20 @@ private struct AccountsSettings: View {
                 }
 
                 HStack(spacing: 0) {
-                    Button("Add Account", systemImage: "plus") {
+                    Button {
                         model.isSigningIn = true
+                    } label: {
+                        Label("Add Account", systemImage: "plus")
+                            .frame(width: 22, height: 22)
+                            .contentShape(.rect)
                     }
                     Divider()
-                    Button("Remove Account", systemImage: "minus") {
+                    Button {
                         accountToRemove = model.selectedAccount
+                    } label: {
+                        Label("Remove Account", systemImage: "minus")
+                            .frame(width: 22, height: 22)
+                            .contentShape(.rect)
                     }
                     .disabled(model.selectedAccount == nil)
                     Divider()
