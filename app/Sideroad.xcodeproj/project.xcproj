@@ -15,7 +15,7 @@
     { "kind": "folder", "path": "Sideroad", "target-membership": [ "Sideroad" ] },
     {
       "kind": "group",
-      "path": "../../target/uniffi/swift",
+      "path": "../target/uniffi/swift",
       "name": "Rust",
       "children": [
         { "path": "sideroad_ffi.swift", "target-membership": [ "Sideroad/compile-sources" ] },
@@ -45,7 +45,7 @@
           "shell": "/bin/sh",
           "script": [
             "export PATH=\"$HOME/.cargo/bin:$PATH\"",
-            "make -C \"$PROJECT_DIR/../..\" swift-bindings PROFILE=\"$RUST_PROFILE\"",
+            "make -C \"$PROJECT_DIR/..\" swift-bindings PROFILE=\"$RUST_PROFILE\"",
             "",
           ],
         },
@@ -86,7 +86,7 @@
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "RUST_PROFILE[config=Debug]": "debug",
         "RUST_PROFILE[config=Release]": "release",
-        "RUST_TARGET_DIR": "$(PROJECT_DIR)/../../target",
+        "RUST_TARGET_DIR": "$(PROJECT_DIR)/../target",
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_EMIT_LOC_STRINGS": "YES",

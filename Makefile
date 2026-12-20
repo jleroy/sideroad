@@ -17,7 +17,7 @@ FFI_CRATE := sideroad_ffi
 FFI_LIB := target/$(PROFILE)/lib$(FFI_CRATE).a
 FFI_BINDINGS := target/uniffi/swift
 
-XCODE_PROJECT := apps/sideroad_app/$(APP_NAME).xcodeproj
+XCODE_PROJECT := app/$(APP_NAME).xcodeproj
 XCODE_CONFIGURATION := $(if $(filter release,$(PROFILE)),Release,Debug)
 XCODE_BUILD_DIR := build/xcode
 
