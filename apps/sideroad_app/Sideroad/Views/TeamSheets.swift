@@ -316,8 +316,15 @@ private struct TeamListSheet<Accessory: View, Content: View>: View {
                 set: { if !$0 { model.presentedError = nil } }
             ),
             presenting: model.presentedError
-        ) { _ in
-            Button("OK") {}
+        ) { error in
+            if let email = error.signInAgainEmail {
+                Button("Sign In Again…") {
+                    model.signInAgain(email)
+                }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK") {}
+            }
         } message: { error in
             Text(error.message)
         }

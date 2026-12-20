@@ -9,8 +9,9 @@ use crate::{GsaAccount, GsaTeam};
 
 #[derive(Debug, Serialize, Deserialize, Default, Clone)]
 pub struct AccountStore {
-    selected_account: Option<String>,      // Email
-    accounts: HashMap<String, GsaAccount>, // Email -> GsaAccount
+    /// Account used to sign apps.
+    selected_account_id: Option<String>, // adsid
+    accounts: HashMap<String, GsaAccount>, // adsid -> GsaAccount
     #[serde(skip)]
     path: Option<PathBuf>,
 }
@@ -24,6 +25,7 @@ impl AccountStore {
                 let contents = tokio::fs::read_to_string(path).await?;
                 serde_json::from_str(&contents)?
             };
+            settings.restore_ids();
             settings.path = Some(path.clone());
             Ok(settings)
         } else {
@@ -39,10 +41,18 @@ impl AccountStore {
                 let contents = std::fs::read_to_string(path)?;
                 serde_json::from_str(&contents)?
             };
+            settings.restore_ids();
             settings.path = Some(path.clone());
             Ok(settings)
         } else {
             Ok(Self::default())
+        }
+    }
+
+    /// Gives back each account its identifier, saved only as its key.
+    fn restore_ids(&mut self) {
+        for (id, account) in &mut self.accounts {
+            account.set_adsid(id.clone());
         }
     }
 
@@ -76,52 +86,52 @@ impl AccountStore {
         self.path.clone()
     }
 
-    pub fn get_account(&self, email: &str) -> Option<&GsaAccount> {
-        self.accounts.get(email)
+    pub fn get_account(&self, id: &str) -> Option<&GsaAccount> {
+        self.accounts.get(id)
     }
 
     pub async fn accounts_add(&mut self, account: GsaAccount) -> Result<(), Error> {
-        let email = account.email().clone();
-        self.accounts.insert(email.clone(), account);
-        self.selected_account = Some(email);
+        let id = account.adsid().clone();
+        self.accounts.insert(id.clone(), account);
+        self.selected_account_id = Some(id);
         self.save().await
     }
 
     pub fn accounts_add_sync(&mut self, account: GsaAccount) -> Result<(), Error> {
-        let email = account.email().clone();
-        self.accounts.insert(email.clone(), account);
-        self.selected_account = Some(email);
+        let id = account.adsid().clone();
+        self.accounts.insert(id.clone(), account);
+        self.selected_account_id = Some(id);
         self.save_sync()
     }
 
-    pub async fn accounts_remove(&mut self, email: &str) -> Result<(), Error> {
-        self.accounts.remove(email);
-        if self.selected_account.as_ref() == Some(&email.to_string()) {
-            self.selected_account = None;
+    pub async fn accounts_remove(&mut self, id: &str) -> Result<(), Error> {
+        self.accounts.remove(id);
+        if self.selected_account_id.as_ref() == Some(&id.to_string()) {
+            self.selected_account_id = None;
         }
         self.save().await
     }
 
-    pub fn accounts_remove_sync(&mut self, email: &str) -> Result<(), Error> {
-        self.accounts.remove(email);
-        if self.selected_account.as_ref() == Some(&email.to_string()) {
-            self.selected_account = None;
+    pub fn accounts_remove_sync(&mut self, id: &str) -> Result<(), Error> {
+        self.accounts.remove(id);
+        if self.selected_account_id.as_ref() == Some(&id.to_string()) {
+            self.selected_account_id = None;
         }
         self.save_sync()
     }
 
-    pub async fn account_select(&mut self, email: &str) -> Result<(), Error> {
-        if self.accounts.contains_key(email) {
-            self.selected_account = Some(email.to_string());
+    pub async fn account_select(&mut self, id: &str) -> Result<(), Error> {
+        if self.accounts.contains_key(id) {
+            self.selected_account_id = Some(id.to_string());
             self.save().await
         } else {
             Err(Error::Parse) // we need better errors
         }
     }
 
-    pub fn account_select_sync(&mut self, email: &str) -> Result<(), Error> {
-        if self.accounts.contains_key(email) {
-            self.selected_account = Some(email.to_string());
+    pub fn account_select_sync(&mut self, id: &str) -> Result<(), Error> {
+        if self.accounts.contains_key(id) {
+            self.selected_account_id = Some(id.to_string());
             self.save_sync()
         } else {
             Err(Error::Parse) // we need better errors
@@ -129,8 +139,8 @@ impl AccountStore {
     }
 
     pub fn selected_account(&self) -> Option<&GsaAccount> {
-        if let Some(email) = &self.selected_account {
-            self.accounts.get(email)
+        if let Some(id) = &self.selected_account_id {
+            self.accounts.get(id)
         } else {
             None
         }
@@ -161,18 +171,18 @@ impl AccountStore {
         Ok(())
     }
 
-    pub async fn update_account_team(&mut self, email: &str, team_id: String) -> Result<(), Error> {
-        if let Some(account) = self.accounts.get_mut(email) {
-            account.set_team_id(team_id);
+    pub async fn update_account_team(&mut self, id: &str, team_id: String) -> Result<(), Error> {
+        if let Some(account) = self.accounts.get_mut(id) {
+            account.set_selected_team_id(team_id);
             self.save().await
         } else {
             Err(Error::Parse)
         }
     }
 
-    pub fn update_account_team_sync(&mut self, email: &str, team_id: String) -> Result<(), Error> {
-        if let Some(account) = self.accounts.get_mut(email) {
-            account.set_team_id(team_id);
+    pub fn update_account_team_sync(&mut self, id: &str, team_id: String) -> Result<(), Error> {
+        if let Some(account) = self.accounts.get_mut(id) {
+            account.set_selected_team_id(team_id);
             self.save_sync()
         } else {
             Err(Error::Parse)
@@ -181,10 +191,10 @@ impl AccountStore {
 
     pub fn update_account_teams_sync(
         &mut self,
-        email: &str,
+        id: &str,
         teams: Vec<GsaTeam>,
     ) -> Result<(), Error> {
-        if let Some(account) = self.accounts.get_mut(email) {
+        if let Some(account) = self.accounts.get_mut(id) {
             account.set_teams(teams);
             self.save_sync()
         } else {

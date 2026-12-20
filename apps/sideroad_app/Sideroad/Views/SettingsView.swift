@@ -26,7 +26,7 @@ struct SettingsView: View {
         .onChange(of: accounts.presentedTeamList?.id, initial: true) {
             if accounts.presentedTeamList != nil { tab = .accounts }
         }
-        .sheet(isPresented: $accounts.isSigningIn) {
+        .sheet(isPresented: $accounts.isSigningIn, onDismiss: { accounts.signInEmail = "" }) {
             SignInSheet(accounts: accounts)
         }
         .alert(
@@ -36,8 +36,15 @@ struct SettingsView: View {
                 set: { if !$0 { accounts.presentedError = nil } }
             ),
             presenting: accounts.presentedError
-        ) { _ in
-            Button("OK") {}
+        ) { error in
+            if let email = error.signInAgainEmail {
+                Button("Sign In Again…") {
+                    accounts.signInAgain(email)
+                }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK") {}
+            }
         } message: { error in
             Text(error.message)
         }
@@ -57,10 +64,10 @@ private struct AccountsSettings: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                List(selection: $model.selectedEmail) {
-                    ForEach(model.accounts, id: \.email) { account in
+                List(selection: $model.selectedID) {
+                    ForEach(model.accounts, id: \.id) { account in
                         AccountRow(account: account)
-                            .tag(account.email)
+                            .tag(account.id)
                     }
                 }
                 .listStyle(.bordered)
@@ -210,7 +217,7 @@ private struct AccountDetail: View {
                 HStack {
                     Text("Teams")
                     Spacer()
-                    RefreshButton("Refresh Teams", isLoading: model.refreshingTeams.contains(account.email)) {
+                    RefreshButton("Refresh Teams", isLoading: model.refreshingTeams.contains(account.id)) {
                         await model.refreshTeams(of: account)
                     }
                 }
@@ -218,7 +225,7 @@ private struct AccountDetail: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
-        .onChange(of: account.email, initial: true) {
+        .onChange(of: account.id, initial: true) {
             selectedTeamID = model.teamID(of: account)
         }
         .sheet(item: $model.presentedTeamList) { list in
@@ -357,7 +364,7 @@ private struct AdvancedSettings: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Apple sees this Mac as a new device at the next sign-in, and may ask for a two-factor code again.")
+            Text("Every account will have to sign in again. Apple will then see this Mac as a new device and may ask for a two-factor code again.")
         }
     }
 

@@ -36,6 +36,12 @@ struct PackageEditor: View {
                     openSettings()
                 }
                 Button("Cancel", role: .cancel) {}
+            } else if let email = error.signInAgainEmail {
+                Button("Sign In Again…") {
+                    accounts.signInAgain(email)
+                    openSettings()
+                }
+                Button("Cancel", role: .cancel) {}
             } else if error.showsAppIDs {
                 Button("OK") {}
                     .keyboardShortcut(.defaultAction)
@@ -408,7 +414,7 @@ private struct TeamPicker: View {
     let session: SigningSession
 
     private enum Choice: Hashable {
-        case team(email: String, id: String)
+        case team(accountID: String, id: String)
         case addAccount
     }
 
@@ -417,11 +423,11 @@ private struct TeamPicker: View {
             if accounts.accounts.isEmpty {
                 Text(String(localized: "None (Team)", defaultValue: "None", comment: "No team to sign with.")).tag(Choice?.none)
             }
-            ForEach(accounts.accounts, id: \.email) { account in
+            ForEach(accounts.accounts, id: \.id) { account in
                 Section(account.email) {
                     ForEach(account.teams, id: \.id) { team in
                         Text("\(team.name) (\(team.id))")
-                            .tag(Choice?.some(.team(email: account.email, id: team.id)))
+                            .tag(Choice?.some(.team(accountID: account.id, id: team.id)))
                     }
                 }
             }
@@ -440,11 +446,11 @@ private struct TeamPicker: View {
             guard let account = accounts.signingAccount,
                   let id = accounts.teamID(of: account)
             else { return nil }
-            return .team(email: account.email, id: id)
+            return .team(accountID: account.id, id: id)
         } set: { choice in
             switch choice {
-            case .team(let email, let id):
-                guard let account = accounts.accounts.first(where: { $0.email == email }) else { return }
+            case .team(let accountID, let id):
+                guard let account = accounts.accounts.first(where: { $0.id == accountID }) else { return }
                 do {
                     try accounts.selectTeam(id, of: account)
                 } catch {

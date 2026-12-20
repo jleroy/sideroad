@@ -12,6 +12,9 @@ struct PresentedError: Identifiable {
     /// The certificate limit is reached: the alert offers to show the
     /// certificates.
     let showsCertificates: Bool
+    /// The session of this account expired: the alert offers to sign in
+    /// again.
+    let signInAgainEmail: String?
 
     init(title: String, message: String) {
         self.title = title
@@ -19,6 +22,7 @@ struct PresentedError: Identifiable {
         self.needsAccount = false
         self.showsAppIDs = false
         self.showsCertificates = false
+        self.signInAgainEmail = nil
     }
 
     /// `suggestion` follows the description of the error, after a blank line.
@@ -36,6 +40,11 @@ struct PresentedError: Identifiable {
             self.showsCertificates = true
         } else {
             self.showsCertificates = false
+        }
+        if case .SessionExpired(_, let email) = error as? SideroadError, !email.isEmpty {
+            self.signInAgainEmail = email
+        } else {
+            self.signInAgainEmail = nil
         }
     }
 
@@ -70,6 +79,10 @@ struct PresentedError: Identifiable {
                 String(localized: "The team \(teamID) has reached its limit of development certificates.")
             }
             return limit + " " + String(localized: "Revoke a certificate that is no longer used, then try again.")
+        case .SessionExpired(_, let email):
+            return email.isEmpty
+                ? String(localized: "Your session has expired. Please sign in again and try again.")
+                : String(localized: "Your session for “\(email)” has expired. Please sign in again and try again.")
         case .AccountNotFound:
             return String(localized: "The Apple Account was not found.")
         case .InvalidAnisetteServer:

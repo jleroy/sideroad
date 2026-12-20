@@ -54,6 +54,16 @@
         }
       }
     },
+    "Every account will have to sign in again. Apple will then see this Mac as a new device and may ask for a two-factor code again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les comptes devront se reconnecter. Apple considérera alors ce Mac comme un nouvel appareil et pourra redemander un code de validation."
+          }
+        }
+      }
+    },
     "Export certificate as a .p12 file without password, for use with third-party apps" : {
       "localizations" : {
         "fr" : {
@@ -164,6 +174,16 @@
         }
       }
     },
+    "Sign In Again…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se reconnecter…"
+          }
+        }
+      }
+    },
     "The apps signed with this certificate stop opening, and the app that created it can no longer sign with it." : {
       "localizations" : {
         "fr" : {
@@ -226,6 +246,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’équipe « %1$@ (%2$@) » a atteint sa limite de certificats de développement."
+          }
+        }
+      }
+    },
+    "Your session for “%@” has expired. Please sign in again and try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La session de « %@ » a expiré. Veuillez vous reconnecter puis réessayer."
+          }
+        }
+      }
+    },
+    "Your session has expired. Please sign in again and try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre session a expiré. Veuillez vous reconnecter puis réessayer."
           }
         }
       }
@@ -534,16 +574,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple exige des données Anisette pour identifier l’appareil qui se connecte. Sideroad les obtient auprès d’un serveur Anisette, qui reçoit un identifiant aléatoire pour ce Mac et votre adresse IP, mais jamais les informations de votre compte Apple."
-          }
-        }
-      }
-    },
-    "Apple sees this Mac as a new device at the next sign-in, and may ask for a two-factor code again." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À la prochaine connexion, Apple considérera ce Mac comme un nouvel appareil et pourra redemander un code de validation."
           }
         }
       }

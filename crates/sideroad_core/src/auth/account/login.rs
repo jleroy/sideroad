@@ -290,6 +290,13 @@ impl Account {
         Some(plist_get_string!(token, "com.apple.gs.idms.pet", "token"))
     }
 
+    /// Canonical name of the Apple Account (`acname`), whatever was typed
+    /// to sign in: usually its primary email address.
+    pub fn get_account_name(&self) -> Option<String> {
+        let base = self.spd.as_ref()?;
+        base.get("acname")?.as_string().map(str::to_owned)
+    }
+
     pub fn get_name(&self) -> (String, String) {
         let base = self.spd.as_ref().unwrap();
         (plist_get_string!(base, "fn"), plist_get_string!(base, "ln"))
