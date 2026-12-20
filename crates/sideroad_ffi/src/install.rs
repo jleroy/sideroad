@@ -9,6 +9,8 @@ use sideroad_utils::{
     SignerOptions,
 };
 
+use sideroad_developer::{Session, TeamId};
+
 use crate::accounts::{self, AccountCredentials, Backend, SigningKeyStore};
 use crate::devices;
 use crate::error::{Result, SideroadError};
@@ -196,9 +198,7 @@ async fn install(
 
             if let Some(device) = &device {
                 report(InstallStep::RegisteringDevice, 0.15);
-                session
-                    .v1_ensure_device(&team_id, &device.name, &device.udid)
-                    .await?;
+                ensure_device(&session, &team_id, device).await?;
             }
 
             report(InstallStep::Extracting, 0.25);
@@ -209,8 +209,9 @@ async fn install(
             signer
                 .modify_bundle(&bundle, &Some(team_id.clone()))
                 .await?;
+            let team = TeamId(team_id.clone());
             if let Err(error) =
-                signer.register_bundle(&bundle, &session, &team_id).await
+                signer.register_bundle(&bundle, &session, &team).await
             {
                 return Err(match SideroadError::from(error) {
                     SideroadError::AppIdLimitReached { .. } => {
@@ -292,4 +293,24 @@ async fn install(
 
     report(InstallStep::Finished, 1.0);
     Ok(result)
+}
+
+/// Registers the device in the team, unless it already is. An existing
+/// device keeps its name.
+async fn ensure_device(
+    session: &Session,
+    team_id: &str,
+    device: &Device,
+) -> Result<()> {
+    let team = TeamId(team_id.to_owned());
+    let devices = session.devices(&team).await?;
+    if !devices
+        .iter()
+        .any(|d| d.udid.eq_ignore_ascii_case(&device.udid))
+    {
+        session
+            .register_device(&team, &device.name, &device.udid)
+            .await?;
+    }
+    Ok(())
 }

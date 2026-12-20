@@ -31,5 +31,6 @@ uuid.workspace = true
 tokio-tungstenite = "0.27"
 sideroad_auth = { path = "../sideroad_auth" }
 sideroad_core = { path = "../sideroad_core", features = ["tweaks"] }
+sideroad_developer = { path = "../sideroad_developer" }
 sideroad_gestalt = { path = "../sideroad_gestalt" }
 sideroad_utils = { path = "../sideroad_utils" }

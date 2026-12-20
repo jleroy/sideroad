@@ -4165,9 +4165,7 @@ name = "sideroad_core"
 version = "1.0.0"
 dependencies = [
  "apple-codesign",
- "base64 0.22.1",
  "goblin 0.10.7",
- "hex",
  "log",
  "p12-keystore",
  "pem",
@@ -4176,12 +4174,24 @@ dependencies = [
  "rand 0.8.6",
  "rcgen",
  "regex",
- "reqwest 0.13.3",
  "rsa",
+ "sha1 0.10.6",
+ "sideroad_developer",
+ "thiserror 2.0.18",
+ "x509-certificate",
+]
+
+[[package]]
+name = "sideroad_developer"
+version = "1.0.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "plist",
+ "reqwest 0.13.3",
  "rustls",
  "serde",
  "serde_json",
- "sha1 0.10.6",
  "sideroad_auth",
  "thiserror 2.0.18",
  "tokio",
@@ -4202,6 +4212,7 @@ dependencies = [
  "rustls",
  "sideroad_auth",
  "sideroad_core",
+ "sideroad_developer",
  "sideroad_gestalt",
  "sideroad_utils",
  "thiserror 2.0.18",
@@ -4228,6 +4239,7 @@ dependencies = [
  "log",
  "plist",
  "sideroad_core",
+ "sideroad_developer",
  "thiserror 2.0.18",
  "tokio",
  "uuid",

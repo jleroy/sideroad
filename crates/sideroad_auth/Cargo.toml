@@ -33,6 +33,12 @@ aes = "0.9"
 cbc = { version = "0.2", features = ["alloc"] }
 aes-gcm = "0.11.0-rc.3"
 
+# Fake servers for the tests of the crates built on this one.
+axum = { version = "0.8", features = ["ws"], optional = true }
+
+[features]
+testing = ["dep:axum", "tokio/net", "tokio/rt"]
+
 [dev-dependencies]
 tokio = { workspace = true, features = [
     "macros",

@@ -49,6 +49,8 @@ pub enum Error {
     Plist(#[from] plist::Error),
     #[error("Core error: {0}")]
     Core(#[from] sideroad_core::Error),
+    #[error("Developer services error: {0}")]
+    Developer(#[from] sideroad_developer::Error),
     #[error("Idevice error: {0}")]
     Idevice(#[from] idevice::IdeviceError),
     #[error("Codesign error: {0}")]

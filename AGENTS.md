@@ -92,9 +92,10 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
 ## Apple APIs
 
 - **Developer API: always prefer v1**
-  (`developerservices2.apple.com/services/v1/…`). Use the old QH API
-  (`…/services/QH65B2/…`) only when v1 lacks the information: the list of teams,
-  and the expiration dates of the App IDs of free teams.
+  (`https://developerservices2.apple.com/services/v1/…`). Use the old QH65B2 API
+  (`https://developerservices2.apple.com/services/QH65B2/…`) only when v1 lacks
+  the information: the list of teams, and the expiration dates of the App IDs
+  and devices of free teams.
 - **Sign-in** goes through GrandSlam (`gsa.apple.com`, SRP), with Anisette
   headers (`X-Apple-I-MD`…) that identify the machine. They come from a remote
   anisette-v3 server: local ADI doesn't work (`adid` needs an entitlement since
@@ -121,8 +122,9 @@ The backend is rewritten in steps, each leaving the app working:
 1. Accounts and settings stored by the app (Keychain); stateless FFI.
 2. `sideroad_auth`: remote Anisette client, GrandSlam sign-in, two-factor codes,
    tokens.
-3. `sideroad_developer`: typed developer API client. ← current
+3. `sideroad_developer`: typed developer API client.
 4. `sideroad_signing`: bundle model, App ID and app group plan, signing, tweaks.
+   ← current
 5. `sideroad_device`: installation and pairing.
 6. Command-line mode in the app binary.
 7. Removal of the old crates (`sideroad_core`, `sideroad_utils`,

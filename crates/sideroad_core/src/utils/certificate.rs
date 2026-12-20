@@ -1,5 +1,8 @@
 use std::{fs, path::PathBuf, vec};
 
+use sideroad_developer::certificates::Certificate;
+use sideroad_developer::{CertificateId, Session, TeamId};
+
 use apple_codesign::{
     SigningSettings,
     cryptography::{InMemoryPrivateKey, PrivateKey},
@@ -15,10 +18,7 @@ use rsa::{
 };
 use x509_certificate::{CapturedX509Certificate, X509Certificate};
 
-use crate::{
-    Error,
-    developer::{DeveloperSession, v1::certs::Certificate},
-};
+use crate::Error;
 
 pub(crate) const MACHINE_NAME: &str = "Sideroad";
 
@@ -55,44 +55,15 @@ impl CertificateIdentity {
         Ok(cert)
     }
 
-    /// Gets the certificate of the team on disk, under
-    /// `<config_path>/keys/<team_id>/key.pem`, creating it if needed.
-    pub async fn new_with_session(
-        session: &DeveloperSession,
-        config_path: PathBuf,
-        machine_name: Option<String>,
-        team_id: &String,
-        is_export: bool,
-    ) -> Result<Self, Error> {
-        let key_path = Self::key_dir(config_path, team_id)?.join("key.pem");
-        let key = if key_path.exists() {
-            Some(fs::read_to_string(&key_path)?)
-        } else {
-            None
-        };
-        let (identity, new_key) = Self::new_with_key(
-            session,
-            key.as_deref(),
-            machine_name,
-            team_id,
-            is_export,
-        )
-        .await?;
-        if let Some(new_key) = new_key {
-            fs::write(&key_path, new_key)?;
-        }
-        Ok(identity)
-    }
-
     /// Gets the certificate of the team whose private key is `key`, or
     /// creates a new one when there's no key or no certificate matches it.
     /// Returns the identity, and the private key of the new certificate if
     /// one was created.
     pub async fn new_with_key(
-        session: &DeveloperSession,
+        session: &Session,
         key: Option<&str>,
         machine_name: Option<String>,
-        team_id: &String,
+        team_id: &TeamId,
         is_export: bool,
     ) -> Result<(Self, Option<String>), Error> {
         let machine_name =
@@ -107,7 +78,7 @@ impl CertificateIdentity {
             new: false,
         };
 
-        let certs = session.v1_list_certs(team_id).await?;
+        let certs = session.certificates(team_id).await?;
 
         // The key may no longer match a certificate: it was revoked.
         let existing = match key {
@@ -133,7 +104,10 @@ impl CertificateIdentity {
         let cert_pem = encode_string(
             "CERTIFICATE",
             LineEnding::LF,
-            &certificate.content().ok_or(Error::CertificatePemMissing)?,
+            certificate
+                .content
+                .as_deref()
+                .ok_or(Error::CertificatePemMissing)?,
         )
         .map_err(|e| Error::Certificate(e.to_string()))?;
         let key_pem = priv_key.to_pkcs8_pem(Default::default())?.to_string();
@@ -149,15 +123,6 @@ impl CertificateIdentity {
         }
 
         Ok((identity, new_key))
-    }
-
-    // <config_path>/keys/<team_id>
-    fn key_dir(path: PathBuf, team_id: &String) -> Result<PathBuf, Error> {
-        let dir = path.join("keys").join(team_id);
-
-        fs::create_dir_all(&dir)?;
-
-        Ok(dir)
     }
 
     fn set_machine_id(&mut self, machine_id: String) {
@@ -259,11 +224,11 @@ impl CertificateIdentity {
         };
 
         // We need to save the machine_id for our P12
-        if let Some(ref machine_id) = cert.attributes.machine_id {
+        if let Some(ref machine_id) = cert.machine_id {
             self.set_machine_id(machine_id.clone());
         }
 
-        self.set_serial_number(cert.attributes.serial_number.clone());
+        self.set_serial_number(cert.serial_number.clone());
 
         Ok(Some(cert))
     }
@@ -277,8 +242,8 @@ impl CertificateIdentity {
             priv_key.to_public_key().to_pkcs1_der()?.as_bytes().to_vec();
 
         for cert in certs {
-            if let Some(cert_content) = &cert.content() {
-                let parsed_cert = X509Certificate::from_der(&cert_content)?;
+            if let Some(cert_content) = &cert.content {
+                let parsed_cert = X509Certificate::from_der(cert_content)?;
                 if pub_key_der_obj == parsed_cert.public_key_data().as_ref() {
                     return Ok(Some(cert));
                 }
@@ -293,7 +258,7 @@ impl CertificateIdentity {
     pub fn certificate_id_with_key(
         key: &str,
         certs: &[Certificate],
-    ) -> Option<String> {
+    ) -> Option<CertificateId> {
         let priv_key = RsaPrivateKey::from_pkcs8_pem(key).ok()?;
         Self::certificate_with_key(certs.to_vec(), &priv_key)
             .ok()
@@ -303,9 +268,9 @@ impl CertificateIdentity {
 
     async fn request_new_certificate(
         &mut self,
-        session: &DeveloperSession,
-        team_id: &String,
-        machine_name: &String,
+        session: &Session,
+        team_id: &TeamId,
+        machine_name: &str,
     ) -> Result<(Certificate, RsaPrivateKey), Error> {
         let priv_key = RsaPrivateKey::new(&mut OsRng, 2048)?;
         let priv_key_der = priv_key.to_pkcs8_der()?;
@@ -329,25 +294,22 @@ impl CertificateIdentity {
         // could break the apps signed with it, or the tools using it (Xcode,
         // other team members…): the user chooses which one in the settings.
         let certificate = match session
-            .v1_submit_cert_csr(&team_id, cert_csr, machine_name)
+            .create_certificate(team_id, &cert_csr, machine_name)
             .await
         {
             Ok(certificate) => certificate,
-            // 7460 is for too many certificates (I think)
-            Err(Error::DeveloperApi { result_code, .. })
-                if result_code == 7460 =>
-            {
+            Err(sideroad_developer::Error::Apple { code: 7460, .. }) => {
                 return Err(Error::CertificateLimitReached);
             }
-            Err(e) => return Err(e),
+            Err(e) => return Err(e.into()),
         };
 
         // We need to save the machine_id for our P12
-        if let Some(ref machine_id) = certificate.attributes.machine_id {
+        if let Some(ref machine_id) = certificate.machine_id {
             self.set_machine_id(machine_id.clone());
         }
 
-        self.set_serial_number(certificate.attributes.serial_number.clone());
+        self.set_serial_number(certificate.serial_number.clone());
 
         Ok((certificate, priv_key))
     }

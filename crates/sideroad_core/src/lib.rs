@@ -1,8 +1,4 @@
-pub mod developer;
-mod locale;
 mod utils;
-
-pub use locale::set_locale;
 
 pub use apple_codesign::{
     AppleCodesignError, SettingsScope, SigningSettings, UnifiedSigner,
@@ -23,26 +19,8 @@ pub enum Error {
     ProvisioningProfileMissing,
     #[error("Certificate error: {0}")]
     Certificate(String),
-    #[error(
-        "Developer API error {result_code} (HTTP {http_code:?}): {message} [URL: {url}]"
-    )]
-    DeveloperApi {
-        url: String,
-        result_code: i64,
-        http_code: Option<u16>,
-        message: String,
-    },
-    /// We don't print out the response content because it generally does not matter too much,
-    /// and if we display this in a menu then it will probably be way too big.
-    /// I leave it in for ease of debugging.
-    #[error("HTTP request error {status} attempting to connect to {url}")]
-    GeneralHttpError {
-        url: String,
-        status: u16,
-        // body: String,
-    },
-    #[error("Request to developer session failed")]
-    DeveloperSessionRequestFailed,
+    #[error("Developer services error: {0}")]
+    Developer(#[from] sideroad_developer::Error),
     #[error("The team has reached its limit of development certificates")]
     CertificateLimitReached,
     #[error("Failed to parse")]
@@ -59,12 +37,6 @@ pub enum Error {
     Pem(#[from] pem::PemError),
     #[error("X509 certificate error: {0}")]
     X509(#[from] x509_certificate::X509CertificateError),
-    #[error("Reqwest error: {0}")]
-    Reqwest(#[from] reqwest::Error),
-    #[error("Anisette error: {0}")]
-    Anisette(#[from] sideroad_auth::anisette::Error),
-    #[error("Serde JSON error: {0}")]
-    SerdeJson(#[from] serde_json::Error),
     #[error("RSA error: {0}")]
     Rsa(#[from] rsa::Error),
     #[error("PKCS1 RSA error: {0}")]
@@ -75,35 +47,4 @@ pub enum Error {
     RcGen(#[from] rcgen::Error),
     #[error("AES-GCM slice error: {0}")]
     Slice(#[from] std::array::TryFromSliceError),
-}
-
-pub fn client() -> Result<reqwest::Client, Error> {
-    const APPLE_ROOT: &[u8] = include_bytes!("./apple_root.der");
-    let client = reqwest::ClientBuilder::new()
-        .add_root_certificate(reqwest::Certificate::from_der(APPLE_ROOT)?)
-        // uncomment when debugging w/ charles proxy
-        // .danger_accept_invalid_certs(true)
-        .http1_title_case_headers()
-        .connection_verbose(true)
-        .build()?;
-
-    Ok(client)
-}
-
-impl Error {
-    /// Whether a server couldn't be reached: no network, unknown host, refused
-    /// connection or timeout.
-    pub fn is_connection_failure(&self) -> bool {
-        let error = match self {
-            Error::Anisette(sideroad_auth::anisette::Error::Timeout) => {
-                return true;
-            }
-            Error::Reqwest(error) => error,
-            Error::Anisette(sideroad_auth::anisette::Error::Network(error)) => {
-                error
-            }
-            _ => return false,
-        };
-        error.is_connect() || error.is_timeout()
-    }
 }

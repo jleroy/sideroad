@@ -194,8 +194,8 @@ impl Anisette {
         })
     }
 
-    #[cfg(test)]
-    pub(crate) fn with_lookup_url(mut self, url: String) -> Self {
+    #[cfg(any(test, feature = "testing"))]
+    pub fn with_lookup_url(mut self, url: String) -> Self {
         self.lookup_url = url;
         self
     }

@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use sideroad_auth::grandslam::{self, Challenge, CodeMethod};
-use sideroad_auth::{Anisette, GrandSlam, Locale, SignIn};
+use sideroad_auth::{Adsid, Anisette, GrandSlam, GsToken, Locale, SignIn};
 use sideroad_core::CertificateIdentity;
-use sideroad_core::developer::DeveloperSession;
-use sideroad_core::developer::qh::teams::Team;
+use sideroad_developer::teams::Team;
+use sideroad_developer::{AppIdId, CertificateId, Session, TeamId};
 
 use crate::devices::DeviceKind;
 use crate::error::{Result, SideroadError};
@@ -91,21 +92,32 @@ pub struct Backend {
     /// account.
     anisette: Arc<Anisette>,
     grandslam: GrandSlam,
+    http: reqwest::Client,
+    locale: Locale,
 }
 
 impl Backend {
-    /// Opens a developer session, which lists the teams to test it.
+    /// A developer session, not tested: its first request tells whether it
+    /// is valid.
+    fn session(&self, adsid: &str, gs_token: &str) -> Session {
+        Session::new(
+            self.http.clone(),
+            self.anisette.clone(),
+            self.locale.clone(),
+            Adsid(adsid.to_owned()),
+            GsToken(gs_token.to_owned()),
+        )
+    }
+
+    /// Opens a developer session, which lists the teams to test it: Apple
+    /// is known to answer error 1100 there when the session has expired.
     async fn open_session(
         &self,
         account: &AccountCredentials,
-    ) -> Result<DeveloperSession> {
-        DeveloperSession::new_with_anisette(
-            account.adsid.clone(),
-            account.gs_token.clone(),
-            self.anisette.clone(),
-        )
-        .await
-        .map_err(SideroadError::from)
+    ) -> Result<Session> {
+        let session = self.session(&account.adsid, &account.gs_token);
+        session.teams().await?;
+        Ok(session)
     }
 
     /// Opens a developer session and checks that the account is still a
@@ -114,15 +126,11 @@ impl Backend {
         &self,
         account: &AccountCredentials,
         team_id: &str,
-    ) -> Result<(DeveloperSession, String)> {
-        let session = DeveloperSession::new_unchecked(
-            account.adsid.clone(),
-            account.gs_token.clone(),
-            self.anisette.clone(),
-        )?;
+    ) -> Result<(Session, String)> {
+        let session = self.session(&account.adsid, &account.gs_token);
         // Listing the teams tests the session too.
-        let teams = session.qh_list_teams().await?.teams;
-        match teams.into_iter().find(|team| team.team_id == team_id) {
+        let teams = session.teams().await?;
+        match teams.into_iter().find(|team| team.id.0 == team_id) {
             Some(team) => Ok((session, team.name)),
             None if team_id.is_empty() => Err(SideroadError::NoTeam),
             None => Err(SideroadError::TeamUnavailable {
@@ -135,7 +143,7 @@ impl Backend {
 /// Gets the signing certificate of the account in the team, creating it if
 /// needed under the name "<name of the Mac> (Sideroad)".
 pub(crate) async fn signing_identity(
-    session: &DeveloperSession,
+    session: &Session,
     account: &AccountCredentials,
     team_id: &str,
     team_name: Option<String>,
@@ -148,7 +156,7 @@ pub(crate) async fn signing_identity(
         session,
         key.as_deref(),
         Some(certificate_machine_name()),
-        &team_id,
+        &TeamId(team_id.clone()),
         is_export,
     )
     .await;
@@ -182,24 +190,20 @@ fn certificate_machine_name() -> String {
 
 /// The App ID limit error, with the team and when its next App ID expires.
 pub(crate) async fn app_id_limit_reached(
-    session: &DeveloperSession,
+    session: &Session,
     team_id: &str,
     team_name: Option<String>,
 ) -> SideroadError {
-    let team_id = team_id.to_owned();
-    let next_expiration = match session.qh_list_app_ids(&team_id).await {
-        Ok(response) => response
-            .app_ids
-            .into_iter()
-            .filter_map(|a| a.expiration_date.map(std::time::SystemTime::from))
-            .min(),
+    let team = TeamId(team_id.to_owned());
+    let next_expiration = match session.app_id_expirations(&team).await {
+        Ok(expirations) => expirations.into_values().min(),
         Err(e) => {
             log::warn!("Cannot list the App IDs: {e}");
             None
         }
     };
     SideroadError::AppIdLimitReached {
-        team_id,
+        team_id: team.0,
         team_name,
         next_expiration,
     }
@@ -217,9 +221,9 @@ pub struct TeamInfo {
 impl From<&Team> for TeamInfo {
     fn from(team: &Team) -> Self {
         TeamInfo {
-            id: team.team_id.clone(),
+            id: team.id.0.clone(),
             name: team.name.clone(),
-            is_free: team.is_free(),
+            is_free: team.is_free,
         }
     }
 }
@@ -245,7 +249,7 @@ pub struct AppIdInfo {
     /// Bundle identifier of the app.
     pub identifier: String,
     /// When Apple removes the App ID, for free accounts.
-    pub expiration_date: Option<std::time::SystemTime>,
+    pub expiration_date: Option<SystemTime>,
 }
 
 /// A device registered by a team, on which its apps can be installed.
@@ -255,7 +259,7 @@ pub struct RegisteredDevice {
     pub udid: String,
     pub kind: DeviceKind,
     /// When Apple removes the device, if it gives a date.
-    pub expiration_date: Option<std::time::SystemTime>,
+    pub expiration_date: Option<SystemTime>,
 }
 
 /// A development certificate of a team.
@@ -268,7 +272,7 @@ pub struct CertificateInfo {
     /// Name given by the tool that created the certificate, such as
     /// "MacBook Pro (Sideroad)", "AltStore" or "Xcode".
     pub machine_name: Option<String>,
-    pub expiration_date: Option<std::time::SystemTime>,
+    pub expiration_date: Option<SystemTime>,
     /// Whether Sideroad signs apps with it on this Mac: the app keeps its
     /// private key.
     pub is_used_by_this_mac: bool,
@@ -330,13 +334,14 @@ impl Backend {
         )
         .map_err(|_| SideroadError::InvalidAnisetteServer)?;
         let anisette = Arc::new(anisette);
-        // Until the developer API is rewritten, it reads the locale here.
-        sideroad_core::set_locale(&locale);
         let locale = Locale::new(&locale).unwrap_or_default();
-        let grandslam = GrandSlam::new(http, anisette.clone(), locale);
+        let grandslam =
+            GrandSlam::new(http.clone(), anisette.clone(), locale.clone());
         Ok(Arc::new(Backend {
             anisette,
             grandslam,
+            http,
+            locale,
         }))
     }
 
@@ -364,12 +369,8 @@ impl Backend {
                 )
             })?;
             let gs_token = account.gs_token().await?;
-            let session = DeveloperSession::new_unchecked(
-                account.adsid.0.clone(),
-                gs_token.0.clone(),
-                self.anisette.clone(),
-            )?;
-            let teams = session.qh_list_teams().await?.teams;
+            let session = self.session(&account.adsid.0, &gs_token.0);
+            let teams = session.teams().await?;
             Ok(SignedInAccount {
                 credentials: AccountCredentials {
                     adsid: account.adsid.0,
@@ -389,8 +390,8 @@ impl Backend {
         account: AccountCredentials,
     ) -> Result<Vec<TeamInfo>> {
         runtime::spawn(async move {
-            let session = self.open_session(&account).await?;
-            let teams = session.qh_list_teams().await?.teams;
+            let session = self.session(&account.adsid, &account.gs_token);
+            let teams = session.teams().await?;
             Ok(teams.iter().map(TeamInfo::from).collect())
         })
         .await
@@ -405,37 +406,24 @@ impl Backend {
     ) -> Result<Vec<AppIdInfo>> {
         runtime::spawn(async move {
             let session = self.open_session(&account).await?;
-            // Only QH gives the expiration dates.
-            let (app_ids, qh_app_ids) = futures::join!(
-                session.v1_list_app_ids(&team_id, None),
-                session.qh_list_app_ids(&team_id)
+            let team = TeamId(team_id);
+            let (app_ids, expirations) = futures::join!(
+                session.app_ids(&team),
+                session.app_id_expirations(&team)
             );
-            let expiration_dates: HashMap<String, std::time::SystemTime> =
-                match qh_app_ids {
-                    Ok(response) => response
-                        .app_ids
-                        .into_iter()
-                        .filter_map(|a| {
-                            Some((a.identifier, a.expiration_date?.into()))
-                        })
-                        .collect(),
-                    Err(e) => {
-                        log::warn!(
-                            "Cannot get the expiration dates of the App IDs: {e}"
-                        );
-                        HashMap::new()
-                    }
-                };
+            let expirations = expirations.unwrap_or_else(|e| {
+                log::warn!(
+                    "Cannot get the expiration dates of the App IDs: {e}"
+                );
+                HashMap::new()
+            });
             let mut app_ids: Vec<_> = app_ids?
-                .data
                 .into_iter()
                 .map(|a| AppIdInfo {
-                    expiration_date: expiration_dates
-                        .get(&a.attributes.identifier)
-                        .copied(),
-                    id: a.id,
-                    name: a.attributes.name,
-                    identifier: a.attributes.identifier,
+                    expiration_date: expirations.get(&a.identifier).copied(),
+                    id: a.id.0,
+                    name: a.name,
+                    identifier: a.identifier,
                 })
                 .collect();
             // The next to expire first: it frees up a place for free accounts.
@@ -463,7 +451,8 @@ impl Backend {
     ) -> Result<()> {
         runtime::spawn(async move {
             let session = self.open_session(&account).await?;
-            session.v1_delete_app_id(&team_id, &app_id).await?;
+            let (team, app_id) = (TeamId(team_id), AppIdId(app_id));
+            session.delete_app_id(&team, &app_id).await?;
             Ok(())
         })
         .await
@@ -477,44 +466,31 @@ impl Backend {
     ) -> Result<Vec<RegisteredDevice>> {
         runtime::spawn(async move {
             let session = self.open_session(&account).await?;
-            // Only QH gives the expiration dates.
-            let (devices, qh_devices) = futures::join!(
-                session.v1_list_devices(&team_id),
-                session.qh_list_devices(&team_id)
+            let team = TeamId(team_id);
+            let (devices, expirations) = futures::join!(
+                session.devices(&team),
+                session.device_expirations(&team)
             );
-            let expiration_dates: HashMap<String, std::time::SystemTime> =
-                match qh_devices {
-                    Ok(response) => response
-                        .devices
-                        .into_iter()
-                        .filter_map(|d| {
-                            Some((
-                                d.device_number.to_lowercase(),
-                                d.expiration_date?.into(),
-                            ))
-                        })
-                        .collect(),
-                    Err(e) => {
-                        log::warn!(
-                            "Cannot get the expiration dates of the devices: {e}"
-                        );
-                        HashMap::new()
-                    }
-                };
+            let expirations = expirations.unwrap_or_else(|e| {
+                log::warn!(
+                    "Cannot get the expiration dates of the devices: {e}"
+                );
+                HashMap::new()
+            });
             let mut devices: Vec<_> = devices?
                 .into_iter()
                 .map(|d| {
-                    let class = d.attributes.device_class.unwrap_or_default();
+                    let class = d.class.unwrap_or_default();
                     let kind = DeviceKind::from_registered_class(&class);
                     if kind == DeviceKind::Unknown {
                         log::warn!("Unknown device class: {class}");
                     }
                     RegisteredDevice {
-                        expiration_date: expiration_dates
-                            .get(&d.attributes.udid.to_lowercase())
+                        expiration_date: expirations
+                            .get(&d.udid.to_lowercase())
                             .copied(),
-                        name: d.attributes.name,
-                        udid: d.attributes.udid,
+                        name: d.name,
+                        udid: d.udid,
                         kind,
                     }
                 })
@@ -535,7 +511,8 @@ impl Backend {
     ) -> Result<Vec<CertificateInfo>> {
         runtime::spawn(async move {
             let session = self.open_session(&account).await?;
-            let certificates = session.v1_list_certs(&team_id).await?;
+            let team = TeamId(team_id.clone());
+            let certificates = session.certificates(&team).await?;
             let local_id = keys
                 .signing_key(account.adsid.clone(), team_id.clone())
                 .and_then(|key| {
@@ -549,9 +526,9 @@ impl Backend {
                 .map(|c| CertificateInfo {
                     is_used_by_this_mac: local_id.as_ref() == Some(&c.id),
                     expiration_date: c.expiration_date(),
-                    id: c.id,
-                    name: c.attributes.name,
-                    machine_name: c.attributes.machine_name,
+                    id: c.id.0,
+                    name: c.name,
+                    machine_name: c.machine_name,
                 })
                 .collect();
             certificates
@@ -570,7 +547,8 @@ impl Backend {
     ) -> Result<()> {
         runtime::spawn(async move {
             let session = self.open_session(&account).await?;
-            session.v1_revoke_cert(&team_id, &id).await?;
+            let (team, id) = (TeamId(team_id), CertificateId(id));
+            session.revoke_certificate(&team, &id).await?;
             Ok(())
         })
         .await

@@ -6,8 +6,9 @@ use tokio::fs;
 
 use sideroad_core::{
     CertificateIdentity, MobileProvision, SettingsScope, SigningSettings, UnifiedSigner,
-    developer::DeveloperSession,
 };
+use sideroad_developer::app_ids::AppId;
+use sideroad_developer::{AppGroupId, CertificateId, DeviceId, Session, TeamId};
 
 use crate::{Bundle, BundleType, Error, PlistInfoTrait, SignerApp, SignerMode, SignerOptions};
 
@@ -227,9 +228,10 @@ impl Signer {
     pub async fn register_bundle(
         &mut self,
         bundle: &Bundle,
-        session: &DeveloperSession,
-        team_id: &String,
+        session: &Session,
+        team: &TeamId,
     ) -> Result<(), Error> {
+        let team_id = &team.0;
         if self.options.mode != SignerMode::Pem {
             return Ok(());
         }
@@ -244,23 +246,23 @@ impl Signer {
         // The profiles include the certificate used to sign (all the
         // development certificates if it isn't known) and every enabled
         // iOS device of the team.
-        let certificates = session.v1_list_certs(team_id).await?;
+        let certificates = session.certificates(team).await?;
         let serial_number = self
             .certificate
             .as_ref()
             .and_then(|c| c.serial_number.as_ref());
-        let certificate_ids: Vec<String> = match certificates
+        let certificate_ids: Vec<CertificateId> = match certificates
             .iter()
-            .find(|c| Some(&c.attributes.serial_number) == serial_number)
+            .find(|c| Some(&c.serial_number) == serial_number)
         {
             Some(certificate) => vec![certificate.id.clone()],
             None => certificates.into_iter().map(|c| c.id).collect(),
         };
-        let device_ids: Vec<String> = session
-            .v1_list_devices(team_id)
+        let device_ids: Vec<DeviceId> = session
+            .devices(team)
             .await?
             .into_iter()
-            .filter(|d| d.attributes.status == "ENABLED" && d.attributes.platform == "IOS")
+            .filter(|d| d.enabled && d.platform == "IOS")
             .map(|d| d.id)
             .collect();
         let certificate_ids = &certificate_ids;
@@ -273,12 +275,14 @@ impl Signer {
         let bundle_arc = Arc::new(bundle.clone());
         let session_arc = Arc::new(session);
         let team_id_arc = Arc::new(team_id.clone());
+        let team_arc = Arc::new(team.clone());
 
         let futures = bundles.iter().filter_map(|sub_bundle| {
             let sub_bundle = sub_bundle.clone();
             let bundle = bundle_arc.clone();
             let session = session_arc.clone();
             let team_id = team_id_arc.clone();
+            let team = team_arc.clone();
             let signer_settings = signer_settings.clone();
 
             if signer_settings.embedding.single_profile
@@ -306,9 +310,9 @@ impl Signer {
 
                 let name = sub_bundle.get_bundle_name().unwrap_or_else(|| id.clone());
 
-                let app_id = session.v1_ensure_app_id(&team_id, &name, &id).await?;
+                let app_id = ensure_app_id(&session, &team, &name, &id).await?;
 
-                let mut app_group_ids: Vec<String> = Vec::new();
+                let mut app_group_ids: Vec<AppGroupId> = Vec::new();
                 if let Some(app_groups) = macho.app_groups_for_entitlements() {
                     let _app_group_guard = app_group_lock.lock().await;
                     let mut app_group_identifiers: Vec<String> = Vec::new();
@@ -318,10 +322,8 @@ impl Signer {
                             continue;
                         }
                         let group_name = format!("{group}.{team_id}");
-                        let group_id = session
-                            .v1_ensure_app_group(&team_id, &group_name, &group_name)
-                            .await?;
-                        app_group_ids.push(group_id.id);
+                        let group_id = ensure_app_group(&session, &team, &group_name).await?;
+                        app_group_ids.push(group_id);
                         app_group_identifiers.push(group_name);
                     }
 
@@ -333,10 +335,9 @@ impl Signer {
                         format!("group.{id}.{team_id}")
                     };
                     if !app_group_identifiers.contains(&default_group) {
-                        let default_group_id = session
-                            .v1_ensure_app_group(&team_id, &default_group, &default_group)
-                            .await?;
-                        app_group_ids.push(default_group_id.id);
+                        let default_group_id =
+                            ensure_app_group(&session, &team, &default_group).await?;
+                        app_group_ids.push(default_group_id);
                     }
 
                     if signer_settings.app == SignerApp::SideStore
@@ -356,14 +357,11 @@ impl Signer {
 
                 // Enables the capabilities and assigns the app groups.
                 if let Some(e) = macho.entitlements().as_ref() {
-                    session
-                        .v1_request_capabilities_for_entitlements(&team_id, &id, e, &app_group_ids)
-                        .await?;
+                    enable_capabilities(&session, &team, &app_id, e, &app_group_ids).await?;
                 }
 
-                let profile_data = session
-                    .v1_renew_profile(&team_id, &app_id.id, &id, certificate_ids, device_ids)
-                    .await?;
+                let profile_data =
+                    renew_profile(&session, &team, &app_id, certificate_ids, device_ids).await?;
 
                 tokio::fs::write(
                     sub_bundle.bundle_dir().join("embedded.mobileprovision"),
@@ -528,4 +526,96 @@ impl Signer {
 
         Ok(settings)
     }
+}
+
+// Operations made of several calls to the developer services, until the
+// signing is rewritten.
+
+/// Capabilities that free teams can't enable: Apple refuses the App ID.
+const FREE_TEAM_FORBIDDEN_CAPABILITIES: &[&str] = &[
+    "AUTOFILL_CREDENTIAL_PROVIDER",
+    "APPLE_ID_AUTH",
+    "NETWORK_SLICING",
+    "MERCHANT_ACCESSIBILITY_CONTROL",
+    "ICLOUD",
+    "ICLOUD_EXTENDED_SHARE_ACCESS",
+    "IN_APP_PURCHASE",
+    "JOURNALING_SUGGESTIONS",
+    "MDM_MANAGED_ASSOCIATED_DOMAINS",
+];
+
+async fn ensure_app_id(
+    session: &Session,
+    team: &TeamId,
+    name: &str,
+    identifier: &str,
+) -> Result<AppId, Error> {
+    match session.find_app_id(team, identifier).await? {
+        Some(app_id) => Ok(app_id),
+        None => Ok(session.create_app_id(team, name, identifier).await?),
+    }
+}
+
+/// The app group with this identifier, created with it as name if needed.
+async fn ensure_app_group(
+    session: &Session,
+    team: &TeamId,
+    identifier: &str,
+) -> Result<AppGroupId, Error> {
+    let existing = session
+        .app_groups(team)
+        .await?
+        .into_iter()
+        .find(|group| group.identifier == identifier);
+    match existing {
+        Some(group) => Ok(group.id),
+        None => Ok(session.create_app_group(team, identifier, identifier).await?.id),
+    }
+}
+
+/// Enables the capabilities that grant these entitlements, and assigns the
+/// app groups.
+async fn enable_capabilities(
+    session: &Session,
+    team: &TeamId,
+    app_id: &AppId,
+    entitlements: &plist::Dictionary,
+    app_groups: &[AppGroupId],
+) -> Result<(), Error> {
+    let capabilities: Vec<String> = session
+        .capabilities(team)
+        .await?
+        .into_iter()
+        .filter(|c| !FREE_TEAM_FORBIDDEN_CAPABILITIES.contains(&c.id.as_str()))
+        .filter(|c| c.entitlements.iter().any(|e| entitlements.contains_key(e)))
+        .map(|c| c.id)
+        .collect();
+    Ok(session.set_capabilities(team, app_id, &capabilities, app_groups).await?)
+}
+
+/// Replaces the profile of the App ID, named "Sideroad <identifier>", and
+/// returns the new `.mobileprovision`.
+async fn renew_profile(
+    session: &Session,
+    team: &TeamId,
+    app_id: &AppId,
+    certificates: &[CertificateId],
+    devices: &[DeviceId],
+) -> Result<Vec<u8>, Error> {
+    let name = format!("Sideroad {}", app_id.identifier);
+    for profile in session.profiles(team).await? {
+        if profile.name == name {
+            session.delete_profile(team, &profile.id).await?;
+        }
+    }
+    let request = sideroad_developer::profiles::ProfileRequest {
+        name: &name,
+        app_id: &app_id.id,
+        certificates,
+        devices,
+    };
+    let profile = session.create_profile(team, &request).await?;
+    profile
+        .content
+        .ok_or_else(|| Error::Other("Apple didn't give the provisioning profile.".into()))
 }

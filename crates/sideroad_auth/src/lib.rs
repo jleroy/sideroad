@@ -6,8 +6,9 @@ pub mod anisette;
 pub mod grandslam;
 mod locale;
 
-#[cfg(test)]
-mod testing;
+/// Fake servers for the tests.
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 
 pub use anisette::{Anisette, Identity, IdentityStore};
 pub use grandslam::{Challenge, CodeMethod, GrandSlam, SignIn, SignedIn};

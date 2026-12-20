@@ -20,4 +20,5 @@ goblin.workspace = true
 zip.workspace = true
 flate2.workspace = true
 sideroad_core = { path = "../sideroad_core", features = ["tweaks"] }
+sideroad_developer = { path = "../sideroad_developer" }
 decompress = { path = "../../3rdparty/decompress" }

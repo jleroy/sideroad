@@ -130,6 +130,7 @@ impl From<sideroad_utils::Error> for SideroadError {
     fn from(error: sideroad_utils::Error) -> Self {
         match error {
             sideroad_utils::Error::Core(error) => error.into(),
+            sideroad_utils::Error::Developer(error) => error.into(),
             sideroad_utils::Error::Idevice(
                 idevice::IdeviceError::ApplicationVerificationFailed(message),
             ) if message
@@ -215,28 +216,41 @@ impl From<sideroad_auth::grandslam::Error> for SideroadError {
     }
 }
 
-impl From<sideroad_core::Error> for SideroadError {
-    fn from(error: sideroad_core::Error) -> Self {
+impl From<sideroad_developer::Error> for SideroadError {
+    fn from(error: sideroad_developer::Error) -> Self {
+        use sideroad_developer::Error;
         match error {
-            sideroad_core::Error::DeveloperApi {
-                result_code: 9120, ..
-            } => Self::AppIdLimitReached {
+            Error::Anisette(error) => error.into(),
+            Error::Network(ref e) if is_connection_failure(e) => {
+                Self::AppleServersUnreachable
+            }
+            Error::Http {
+                status: 502 | 503 | 504,
+            } => Self::AppleUnavailable,
+            Error::Apple { code: 1100, .. } => Self::SessionExpired,
+            Error::Apple { code: 9120, .. } => Self::AppIdLimitReached {
                 team_id: String::new(),
                 team_name: None,
                 next_expiration: None,
             },
-            sideroad_core::Error::DeveloperApi {
-                result_code: 1100, ..
-            } => Self::SessionExpired,
+            Error::Apple { code: 7460, .. } => Self::CertificateLimitReached {
+                team_id: String::new(),
+                team_name: None,
+            },
+            error => Self::failed(describe(&error)),
+        }
+    }
+}
+
+impl From<sideroad_core::Error> for SideroadError {
+    fn from(error: sideroad_core::Error) -> Self {
+        match error {
+            sideroad_core::Error::Developer(error) => error.into(),
             sideroad_core::Error::CertificateLimitReached => {
                 Self::CertificateLimitReached {
                     team_id: String::new(),
                     team_name: None,
                 }
-            }
-            sideroad_core::Error::Anisette(error) => error.into(),
-            error if error.is_connection_failure() => {
-                Self::AppleServersUnreachable
             }
             error => Self::failed(error),
         }
