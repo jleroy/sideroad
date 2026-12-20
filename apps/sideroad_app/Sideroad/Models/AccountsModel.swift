@@ -8,8 +8,8 @@ import UniformTypeIdentifiers
 @Observable
 final class AccountsModel {
     private(set) var accounts: [AccountInfo] = []
-    /// Account shown in the settings.
-    var selectedEmail: String?
+    /// Identifier of the account shown in the settings.
+    var selectedID: String?
     /// Whether the sign-in sheet is shown in the settings.
     var isSigningIn = false
 
@@ -24,7 +24,7 @@ final class AccountsModel {
     var presentedError: PresentedError?
 
     var selectedAccount: AccountInfo? {
-        accounts.first { $0.email == selectedEmail }
+        accounts.first { $0.id == selectedID }
     }
 
     /// Account used to sign apps.
@@ -46,12 +46,12 @@ final class AccountsModel {
             )
         }
         if selectedAccount == nil {
-            selectedEmail = (signingAccount ?? accounts.first)?.email
+            selectedID = (signingAccount ?? accounts.first)?.id
         }
         for account in accounts where account.teams.isEmpty
-            && !refreshedMissingTeams.contains(account.email)
+            && !refreshedMissingTeams.contains(account.id)
         {
-            refreshedMissingTeams.insert(account.email)
+            refreshedMissingTeams.insert(account.id)
             Task { await refreshTeams(of: account) }
         }
     }
@@ -60,17 +60,17 @@ final class AccountsModel {
 
     func remove(_ account: AccountInfo) {
         perform(String(localized: "The account could not be removed.")) {
-            try removeAccount(email: account.email)
+            try removeAccount(accountId: account.id)
         }
-        if selectedEmail == account.email {
-            selectedEmail = (signingAccount ?? accounts.first)?.email
+        if selectedID == account.id {
+            selectedID = (signingAccount ?? accounts.first)?.id
         }
     }
 
     /// Shows the account once signed in.
     func didSignIn(_ account: AccountInfo) {
         reload()
-        selectedEmail = account.email
+        selectedID = account.id
     }
 
     // MARK: Teams
@@ -78,27 +78,26 @@ final class AccountsModel {
     /// Team used to sign apps with the account: the chosen one, or else the
     /// first team.
     func teamID(of account: AccountInfo) -> String? {
-        account.teamId.isEmpty ? account.teams.first?.id : account.teamId
+        account.selectedTeamId.isEmpty ? account.teams.first?.id : account.selectedTeamId
     }
 
     /// Signs apps with this team.
     func selectTeam(_ teamID: String, of account: AccountInfo) throws {
         defer { reload() }
-        try Sideroad.selectTeam(email: account.email, teamId: teamID)
+        try Sideroad.selectTeam(accountId: account.id, teamId: teamID)
     }
 
     /// Asks Apple for the teams of the account.
     func refreshTeams(of account: AccountInfo) async {
-        let email = account.email
-        guard !refreshingTeams.contains(email) else { return }
-        refreshingTeams.insert(email)
-        defer { refreshingTeams.remove(email) }
+        guard !refreshingTeams.contains(account.id) else { return }
+        refreshingTeams.insert(account.id)
+        defer { refreshingTeams.remove(account.id) }
         do {
-            _ = try await Sideroad.refreshTeams(email: email)
+            _ = try await Sideroad.refreshTeams(accountId: account.id)
             reload()
         } catch {
             presentedError = PresentedError(
-                title: String(localized: "The teams of “\(email)” could not be refreshed."),
+                title: String(localized: "The teams of “\(account.email)” could not be refreshed."),
                 error: error
             )
         }
@@ -117,7 +116,7 @@ final class AccountsModel {
         let account: AccountInfo
 
         var id: String {
-            "\(kind)/\(account.email)/\(team.id)"
+            "\(kind)/\(account.id)/\(team.id)"
         }
     }
 
@@ -127,7 +126,7 @@ final class AccountsModel {
     /// Shows a list of the team used for signing in the settings.
     func showSigningTeamList(_ kind: TeamList.Kind) {
         guard let account = signingAccount else { return }
-        selectedEmail = account.email
+        selectedID = account.id
         let teamID = teamID(of: account)
         if let team = account.teams.first(where: { $0.id == teamID }) {
             presentedTeamList = TeamList(kind: kind, team: team, account: account)
@@ -156,7 +155,7 @@ final class AccountsModel {
 
     /// Key of a team in `appIDs` and `devices`.
     func teamKey(_ team: TeamInfo, of account: AccountInfo) -> String {
-        "\(account.email)/\(team.id)"
+        "\(account.id)/\(team.id)"
     }
 
     /// Asks Apple for the App IDs of the team, unless they are loaded and
@@ -168,7 +167,7 @@ final class AccountsModel {
         defer { loadingAppIDs.remove(key) }
         setLoadingFailed(false, .appIDs, key: key)
         do {
-            appIDs[key] = try await Sideroad.appIds(email: account.email, teamId: team.id)
+            appIDs[key] = try await Sideroad.appIds(accountId: account.id, teamId: team.id)
         } catch {
             setLoadingFailed(true, .appIDs, key: key)
             presentedError = PresentedError(
@@ -182,7 +181,7 @@ final class AccountsModel {
         let key = teamKey(team, of: account)
         loadingAppIDs.insert(key)
         do {
-            try await Sideroad.deleteAppId(email: account.email, teamId: team.id, appId: appID.id)
+            try await Sideroad.deleteAppId(accountId: account.id, teamId: team.id, appId: appID.id)
         } catch {
             presentedError = PresentedError(
                 title: String(localized: "The App ID “\(appID.name)” could not be deleted."),
@@ -208,7 +207,7 @@ final class AccountsModel {
         defer { loadingDevices.remove(key) }
         setLoadingFailed(false, .devices, key: key)
         do {
-            devices[key] = try await registeredDevices(email: account.email, teamId: team.id)
+            devices[key] = try await registeredDevices(accountId: account.id, teamId: team.id)
         } catch {
             setLoadingFailed(true, .devices, key: key)
             presentedError = PresentedError(
@@ -234,7 +233,7 @@ final class AccountsModel {
         defer { loadingCertificates.remove(key) }
         setLoadingFailed(false, .certificates, key: key)
         do {
-            certificates[key] = try await Sideroad.certificates(email: account.email, teamId: team.id)
+            certificates[key] = try await Sideroad.certificates(accountId: account.id, teamId: team.id)
         } catch {
             setLoadingFailed(true, .certificates, key: key)
             presentedError = PresentedError(
@@ -248,7 +247,7 @@ final class AccountsModel {
         let key = teamKey(team, of: account)
         loadingCertificates.insert(key)
         do {
-            try await Sideroad.revokeCertificate(email: account.email, teamId: team.id, id: certificate.id)
+            try await Sideroad.revokeCertificate(accountId: account.id, teamId: team.id, id: certificate.id)
         } catch {
             presentedError = PresentedError(
                 title: String(localized: "The certificate could not be revoked."),
@@ -279,7 +278,7 @@ final class AccountsModel {
             exportingTeamID = team.id
             defer { exportingTeamID = nil }
             do {
-                let data = try await Sideroad.exportCertificate(email: account.email, teamId: team.id)
+                let data = try await Sideroad.exportCertificate(accountId: account.id, teamId: team.id)
                 try data.write(to: destination)
             } catch SideroadError.Cancelled {
             } catch SideroadError.CertificateLimitReached(let teamID, let teamName) {

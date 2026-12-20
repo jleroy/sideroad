@@ -68,6 +68,8 @@ pub enum Error {
     Reqwest(#[from] reqwest::Error),
     #[error("Anisette error: {0}")]
     Anisette(#[from] omnisette::AnisetteError),
+    #[error("Apple didn't return the name of the account")]
+    AccountNameMissing,
     #[error("The Anisette server didn't answer in time")]
     AnisetteTimeout,
     #[error("Serde JSON error: {0}")]

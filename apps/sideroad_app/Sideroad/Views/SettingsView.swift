@@ -57,10 +57,10 @@ private struct AccountsSettings: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                List(selection: $model.selectedEmail) {
-                    ForEach(model.accounts, id: \.email) { account in
+                List(selection: $model.selectedID) {
+                    ForEach(model.accounts, id: \.id) { account in
                         AccountRow(account: account)
-                            .tag(account.email)
+                            .tag(account.id)
                     }
                 }
                 .listStyle(.bordered)
@@ -210,7 +210,7 @@ private struct AccountDetail: View {
                 HStack {
                     Text("Teams")
                     Spacer()
-                    RefreshButton("Refresh Teams", isLoading: model.refreshingTeams.contains(account.email)) {
+                    RefreshButton("Refresh Teams", isLoading: model.refreshingTeams.contains(account.id)) {
                         await model.refreshTeams(of: account)
                     }
                 }
@@ -218,7 +218,7 @@ private struct AccountDetail: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
-        .onChange(of: account.email, initial: true) {
+        .onChange(of: account.id, initial: true) {
             selectedTeamID = model.teamID(of: account)
         }
         .sheet(item: $model.presentedTeamList) { list in

@@ -10,7 +10,7 @@ pub enum SideroadError {
     /// No Apple Account is set up to sign apps.
     #[error("Add an Apple Account in the settings first.")]
     NoAccount,
-    /// No account matches the given email address.
+    /// No account matches the given identifier.
     #[error("The account was not found.")]
     AccountNotFound,
     /// The free account registered its maximum of 10 App IDs in the last 7

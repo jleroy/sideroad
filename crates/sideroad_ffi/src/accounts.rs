@@ -26,9 +26,9 @@ fn update_store(change: impl FnOnce(&mut AccountStore) -> Result<()>) -> Result<
     change(&mut store)
 }
 
-pub(crate) fn gsa_account(email: &str) -> Result<GsaAccount> {
+pub(crate) fn gsa_account(account_id: &str) -> Result<GsaAccount> {
     load_store()?
-        .get_account(email)
+        .get_account(account_id)
         .cloned()
         .ok_or(SideroadError::AccountNotFound)
 }
@@ -141,9 +141,9 @@ pub(crate) async fn developer_session(account: &GsaAccount) -> Result<(Developer
     // Keep the saved teams up to date for the team menu.
     let saved: Vec<GsaTeam> = teams.iter().map(GsaTeam::from).collect();
     if saved != account.teams() {
-        let email = account.email();
-        if let Err(e) = update_store(|store| Ok(store.update_account_teams_sync(email, saved)?)) {
-            log::warn!("Cannot save the teams of {email}: {e}");
+        let id = account.adsid();
+        if let Err(e) = update_store(|store| Ok(store.update_account_teams_sync(id, saved)?)) {
+            log::warn!("Cannot save the teams of {}: {e}", account.email());
         }
     }
 
@@ -151,7 +151,7 @@ pub(crate) async fn developer_session(account: &GsaAccount) -> Result<(Developer
         return Err(SideroadError::NoTeam);
     };
 
-    let team_id = account.team_id();
+    let team_id = account.selected_team_id();
     if team_id.is_empty() {
         return Ok((session, first_team.team_id.clone()));
     }
@@ -165,10 +165,13 @@ pub(crate) async fn developer_session(account: &GsaAccount) -> Result<(Developer
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct AccountInfo {
+    /// Identifier of the account for Apple (`adsid`), which never changes.
+    pub id: String,
+    /// Canonical name of the account, usually its primary email address.
     pub email: String,
     pub first_name: String,
     /// Team used for signing; empty until one is chosen.
-    pub team_id: String,
+    pub selected_team_id: String,
     /// Teams of the account, as saved at sign-in or at the last refresh.
     pub teams: Vec<TeamInfo>,
     /// Whether this account is used to sign apps.
@@ -178,9 +181,10 @@ pub struct AccountInfo {
 impl AccountInfo {
     fn new(account: &GsaAccount, is_selected: bool) -> Self {
         AccountInfo {
+            id: account.adsid().clone(),
             email: account.email().clone(),
             first_name: account.first_name().clone(),
-            team_id: account.team_id().clone(),
+            selected_team_id: account.selected_team_id().clone(),
             teams: account.teams().iter().map(TeamInfo::from).collect(),
             is_selected,
         }
@@ -210,12 +214,12 @@ impl From<&GsaTeam> for TeamInfo {
 #[uniffi::export]
 pub fn accounts() -> Result<Vec<AccountInfo>> {
     let store = load_store()?;
-    let selected = store.selected_account().map(|a| a.email().clone());
+    let selected = store.selected_account().map(|a| a.adsid().clone());
 
     let mut accounts: Vec<_> = store
         .accounts()
         .values()
-        .map(|a| AccountInfo::new(a, selected.as_ref() == Some(a.email())))
+        .map(|a| AccountInfo::new(a, selected.as_ref() == Some(a.adsid())))
         .collect();
     accounts.sort_by(|a, b| a.email.cmp(&b.email));
     Ok(accounts)
@@ -223,23 +227,28 @@ pub fn accounts() -> Result<Vec<AccountInfo>> {
 
 /// Signs apps with this team of the account.
 #[uniffi::export]
-pub fn select_team(email: String, team_id: String) -> Result<()> {
+pub fn select_team(account_id: String, team_id: String) -> Result<()> {
     update_store(|store| {
         store
-            .update_account_team_sync(&email, team_id)
-            .and_then(|()| store.account_select_sync(&email))
+            .update_account_team_sync(&account_id, team_id)
+            .and_then(|()| store.account_select_sync(&account_id))
             .map_err(|_| SideroadError::AccountNotFound)
     })
 }
 
 /// Removes the account from this Mac. If it was used to sign apps, the
-/// first other account is used instead.
+/// first other account by name is used instead.
 #[uniffi::export]
-pub fn remove_account(email: String) -> Result<()> {
+pub fn remove_account(account_id: String) -> Result<()> {
     update_store(|store| {
-        store.accounts_remove_sync(&email)?;
+        store.accounts_remove_sync(&account_id)?;
         if store.selected_account().is_none() {
-            if let Some(other) = store.accounts().keys().min().cloned() {
+            let other = store
+                .accounts()
+                .values()
+                .min_by(|a, b| a.email().cmp(b.email()))
+                .map(|a| a.adsid().clone());
+            if let Some(other) = other {
                 store.account_select_sync(&other)?;
             }
         }
@@ -249,8 +258,8 @@ pub fn remove_account(email: String) -> Result<()> {
 
 /// Asks Apple for the teams of the account, and saves them.
 #[uniffi::export]
-pub async fn refresh_teams(email: String) -> Result<Vec<TeamInfo>> {
-    let account = gsa_account(&email)?;
+pub async fn refresh_teams(account_id: String) -> Result<Vec<TeamInfo>> {
+    let account = gsa_account(&account_id)?;
     let teams = runtime::spawn(async move {
         let session = open_session(&account).await?;
         let teams = session.qh_list_teams().await?.teams;
@@ -260,7 +269,7 @@ pub async fn refresh_teams(email: String) -> Result<Vec<TeamInfo>> {
 
     update_store(|store| {
         store
-            .update_account_teams_sync(&email, teams.clone())
+            .update_account_teams_sync(&account_id, teams.clone())
             .map_err(|_| SideroadError::AccountNotFound)
     })?;
     Ok(teams.iter().map(TeamInfo::from).collect())
@@ -281,8 +290,8 @@ pub struct AppIdInfo {
 /// Returns the App IDs registered by the team, the next to expire first,
 /// then by name.
 #[uniffi::export]
-pub async fn app_ids(email: String, team_id: String) -> Result<Vec<AppIdInfo>> {
-    let account = gsa_account(&email)?;
+pub async fn app_ids(account_id: String, team_id: String) -> Result<Vec<AppIdInfo>> {
+    let account = gsa_account(&account_id)?;
     runtime::spawn(async move {
         let session = open_session(&account).await?;
         // Only QH gives the expiration dates.
@@ -335,8 +344,11 @@ pub struct RegisteredDevice {
 
 /// Returns the devices registered by the team, by name.
 #[uniffi::export]
-pub async fn registered_devices(email: String, team_id: String) -> Result<Vec<RegisteredDevice>> {
-    let account = gsa_account(&email)?;
+pub async fn registered_devices(
+    account_id: String,
+    team_id: String,
+) -> Result<Vec<RegisteredDevice>> {
+    let account = gsa_account(&account_id)?;
     runtime::spawn(async move {
         let session = open_session(&account).await?;
         // Only QH gives the expiration dates.
@@ -448,8 +460,8 @@ pub struct CertificateInfo {
 /// Returns the development certificates of the team, the next to expire
 /// first.
 #[uniffi::export]
-pub async fn certificates(email: String, team_id: String) -> Result<Vec<CertificateInfo>> {
-    let account = gsa_account(&email)?;
+pub async fn certificates(account_id: String, team_id: String) -> Result<Vec<CertificateInfo>> {
+    let account = gsa_account(&account_id)?;
     runtime::spawn(async move {
         let session = open_session(&account).await?;
         let certificates = session.v1_list_certs(&team_id).await?;
@@ -473,8 +485,8 @@ pub async fn certificates(email: String, team_id: String) -> Result<Vec<Certific
 
 /// Revokes a development certificate of the team.
 #[uniffi::export]
-pub async fn revoke_certificate(email: String, team_id: String, id: String) -> Result<()> {
-    let account = gsa_account(&email)?;
+pub async fn revoke_certificate(account_id: String, team_id: String, id: String) -> Result<()> {
+    let account = gsa_account(&account_id)?;
     runtime::spawn(async move {
         let session = open_session(&account).await?;
         session.v1_revoke_cert(&team_id, &id).await?;
@@ -510,8 +522,8 @@ pub(crate) async fn app_id_limit_reached(
 
 /// Deletes an App ID of the team.
 #[uniffi::export]
-pub async fn delete_app_id(email: String, team_id: String, app_id: String) -> Result<()> {
-    let account = gsa_account(&email)?;
+pub async fn delete_app_id(account_id: String, team_id: String, app_id: String) -> Result<()> {
+    let account = gsa_account(&account_id)?;
     runtime::spawn(async move {
         let session = open_session(&account).await?;
         session.v1_delete_app_id(&team_id, &app_id).await?;
@@ -613,7 +625,7 @@ pub async fn sign_in(
             Err(e) => return Err(e.into()),
         };
 
-        let gsa = sideroad_store::account_from_session(email.clone(), account).await?;
+        let gsa = sideroad_store::account_from_session(account).await?;
         let info = AccountInfo::new(&gsa, true);
         update_store(|store| Ok(store.accounts_add_sync(gsa)?))?;
         Ok(info)
@@ -625,8 +637,8 @@ pub async fn sign_in(
 /// needed, and returns it as a PKCS#12 file without password (for SideStore,
 /// Feather…).
 #[uniffi::export]
-pub async fn export_certificate(email: String, team_id: String) -> Result<Vec<u8>> {
-    let account = gsa_account(&email)?;
+pub async fn export_certificate(account_id: String, team_id: String) -> Result<Vec<u8>> {
+    let account = gsa_account(&account_id)?;
     runtime::spawn_blocking(move || async move {
         let session = open_session(&account).await?;
         let identity = signing_identity(&account, &session, &team_id, true).await?;
