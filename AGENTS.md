@@ -35,9 +35,9 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
   options).
 - The app owns the state: accounts and settings in `UserDefaults`, caches in
   memory, and secrets in one Keychain item (service `fr.harrycow.Sideroad`,
-  account `secrets`): a JSON with the GrandSlam token of each account and its
-  signing keys by team. The app is signed ad hoc, so macOS asks again for access
-  to the item after each build.
+  account `secrets`): a JSON with the Anisette identity of this Mac, the
+  GrandSlam token of each account and its signing keys by team. The app is
+  signed ad hoc, so macOS asks again for access to the item after each build.
 - One binary: the app also works as a command-line tool when launched with
   arguments, through the same FFI. The app offers to create a `sideroad` symlink
   to its executable.
@@ -65,8 +65,9 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
   lines.
 - `///` docs on public items only. Comments explain Apple quirks and choices,
   never restate the code.
-- Tests inline (`#[cfg(test)] mod tests`). Network code gets examples reading
-  credentials from environment variables.
+- Tests inline (`#[cfg(test)] mod tests`), aiming at 100% coverage of the new
+  crates (`cargo llvm-cov`): network code is tested against fake local servers
+  (`axum`), and gets examples reading credentials from environment variables.
 
 ### Swift
 
@@ -106,6 +107,10 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
   again.
 - Known developer API errors: 1100 session expired, 9120 maximum of 10 App IDs
   in 7 days (free teams), 7460 certificate limit reached.
+- Known GrandSlam errors: -22406 incorrect password, -20101 incorrect account
+  or password, -20209 locked account, -21669 incorrect two-factor code; HTTP 503
+  happens during the code check. Provisioning: -29003 refused. ADI error -45061:
+  the server doesn't know the identity, provision again.
 - Free teams: App IDs expire after 7 days, at most 3 apps installed per device.
 
 ## Rewrite status
@@ -115,8 +120,8 @@ The backend is rewritten in steps, each leaving the app working:
 0. Foundations: `app/` layout, `AGENTS.md`, system trust store.
 1. Accounts and settings stored by the app (Keychain); stateless FFI.
 2. `sideroad_auth`: remote Anisette client, GrandSlam sign-in, two-factor codes,
-   tokens. ← current
-3. `sideroad_developer`: typed developer API client.
+   tokens.
+3. `sideroad_developer`: typed developer API client. ← current
 4. `sideroad_signing`: bundle model, App ID and app group plan, signing, tweaks.
 5. `sideroad_device`: installation and pairing.
 6. Command-line mode in the app binary.

@@ -22,11 +22,14 @@ async-trait = "0.1"
 idevice.workspace = true
 tokio.workspace = true
 thiserror.workspace = true
-futures = { workspace = true, features = ["executor"] }
+futures.workspace = true
 env_logger.workspace = true
 log.workspace = true
 rustls.workspace = true
+reqwest.workspace = true
+uuid.workspace = true
+tokio-tungstenite = "0.27"
+sideroad_auth = { path = "../sideroad_auth" }
 sideroad_core = { path = "../sideroad_core", features = ["tweaks"] }
 sideroad_gestalt = { path = "../sideroad_gestalt" }
-sideroad_store = { path = "../sideroad_store" }
 sideroad_utils = { path = "../sideroad_utils" }

@@ -61,6 +61,27 @@ pub enum SideroadError {
     /// The app doesn't take a pairing file.
     #[error("This app does not take a pairing file.")]
     PairingFileNotTaken,
+    /// The password of the account is incorrect (Apple's error -22406).
+    #[error("The password is incorrect.")]
+    IncorrectPassword,
+    /// The account or the password is incorrect (Apple's error -20101).
+    #[error("Your Apple Account or password is incorrect.")]
+    IncorrectCredentials,
+    /// Apple locked the account for security reasons (Apple's error
+    /// -20209).
+    #[error("This Apple Account is locked for security reasons.")]
+    AccountLocked,
+    /// Apple refused to provision this Mac, such as with error -29003.
+    #[error("Apple refused the Anisette data of this Mac.")]
+    AnisetteRejected,
+    /// Apple's servers answered that they are unavailable (HTTP 502, 503 or
+    /// 504), as happens during the two-factor code check.
+    #[error("Apple's servers are temporarily unavailable.")]
+    AppleUnavailable,
+    /// Apple asks for a sign-in step that Sideroad doesn't support, such as
+    /// `repair`.
+    #[error("Apple asks for a step that Sideroad doesn't support: {step}.")]
+    UnsupportedSignInStep { step: String },
     /// Apple refused to sign in, with a message written for the user in the
     /// locale sent to Apple.
     #[error("{message}")]
@@ -130,6 +151,70 @@ impl From<sideroad_utils::Error> for SideroadError {
     }
 }
 
+/// Apple's error for an incorrect two-factor code.
+pub(crate) const INCORRECT_CODE: i64 = -21669;
+
+/// The error and its sources, such as "The request to Apple failed: error
+/// sending request".
+fn describe(error: &dyn std::error::Error) -> String {
+    let mut message = error.to_string();
+    let mut source = error.source();
+    while let Some(error) = source {
+        message.push_str(": ");
+        message.push_str(&error.to_string());
+        source = error.source();
+    }
+    message
+}
+
+fn is_connection_failure(error: &reqwest::Error) -> bool {
+    error.is_connect() || error.is_timeout()
+}
+
+impl From<sideroad_auth::anisette::Error> for SideroadError {
+    fn from(error: sideroad_auth::anisette::Error) -> Self {
+        use sideroad_auth::anisette::Error;
+        use tokio_tungstenite::tungstenite::Error as WebSocket;
+        match error {
+            Error::InvalidServer => Self::InvalidAnisetteServer,
+            Error::Timeout => Self::AnisetteServerUnreachable,
+            Error::Network(ref e) if is_connection_failure(e) => {
+                Self::AnisetteServerUnreachable
+            }
+            Error::WebSocket(WebSocket::Io(_)) => {
+                Self::AnisetteServerUnreachable
+            }
+            Error::Apple { .. } => Self::AnisetteRejected,
+            error => Self::failed(describe(&error)),
+        }
+    }
+}
+
+impl From<sideroad_auth::grandslam::Error> for SideroadError {
+    fn from(error: sideroad_auth::grandslam::Error) -> Self {
+        use sideroad_auth::grandslam::Error;
+        match error {
+            Error::Anisette(error) => error.into(),
+            Error::Network(ref e) if is_connection_failure(e) => {
+                Self::AppleServersUnreachable
+            }
+            Error::Http {
+                status: 502 | 503 | 504,
+            } => Self::AppleUnavailable,
+            Error::Apple { code: -22406, .. } => Self::IncorrectPassword,
+            Error::Apple { code: -20101, .. } => Self::IncorrectCredentials,
+            Error::Apple { code: -20209, .. } => Self::AccountLocked,
+            Error::Apple { code, message } => {
+                Self::AppleAuthentication { code, message }
+            }
+            Error::UnsupportedStep(step) => {
+                Self::UnsupportedSignInStep { step }
+            }
+            error => Self::failed(describe(&error)),
+        }
+    }
+}
+
 impl From<sideroad_core::Error> for SideroadError {
     fn from(error: sideroad_core::Error) -> Self {
         match error {
@@ -149,17 +234,7 @@ impl From<sideroad_core::Error> for SideroadError {
                     team_name: None,
                 }
             }
-            sideroad_core::Error::AppleAuthentication(code, message) => {
-                Self::AppleAuthentication { code, message }
-            }
-            sideroad_core::Error::AnisetteTimeout => {
-                Self::AnisetteServerUnreachable
-            }
-            sideroad_core::Error::Anisette(_)
-                if error.is_connection_failure() =>
-            {
-                Self::AnisetteServerUnreachable
-            }
+            sideroad_core::Error::Anisette(error) => error.into(),
             error if error.is_connection_failure() => {
                 Self::AppleServersUnreachable
             }

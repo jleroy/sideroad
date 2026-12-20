@@ -1,11 +1,8 @@
 [workspace]
 resolver = "3"
-members = [
-    "apps/sideroad_cli",
-    "3rdparty/decompress",
-    "3rdparty/omnisette",
-    "crates/*",
-]
+members = ["3rdparty/decompress", "crates/*"]
+# Broken by the rewrite, removed at its last step.
+exclude = ["apps/sideroad_cli", "crates/sideroad_store"]
 
 [workspace.package]
 edition = "2024"

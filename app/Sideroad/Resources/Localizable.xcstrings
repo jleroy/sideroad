@@ -2448,6 +2448,86 @@
           }
         }
       }
+    },
+    "Apple asks for a step that Sideroad doesn’t support (%@). Complete it at account.apple.com, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple demande une étape que Sideroad ne prend pas en charge (%@). Veuillez la terminer sur account.apple.com puis réessayer."
+          }
+        }
+      }
+    },
+    "Apple refused the Anisette data of this Mac. Reset the Anisette data in Settings > Advanced, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple a refusé les données Anisette de ce Mac. Veuillez réinitialiser les données Anisette dans Réglages > Avancé puis réessayer."
+          }
+        }
+      }
+    },
+    "Apple’s servers are temporarily unavailable. Please try again later." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les serveurs d’Apple sont temporairement indisponibles. Veuillez réessayer plus tard."
+          }
+        }
+      }
+    },
+    "The code is incorrect. Enter the code sent by SMS to your phone number." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le code est incorrect. Saisissez le code envoyé par SMS à votre numéro de téléphone."
+          }
+        }
+      }
+    },
+    "The code is incorrect. Enter the code shown on your other Apple devices." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le code est incorrect. Saisissez le code affiché sur vos autres appareils Apple."
+          }
+        }
+      }
+    },
+    "This Apple Account is locked for security reasons. Unlock it at iforgot.apple.com, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte Apple est verrouillé pour des raisons de sécurité. Veuillez le déverrouiller sur iforgot.apple.com puis réessayer."
+          }
+        }
+      }
+    },
+    "Your Apple Account or password is incorrect." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre compte Apple ou votre mot de passe est incorrect."
+          }
+        }
+      }
+    },
+    "The password is incorrect." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mot de passe est incorrect."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

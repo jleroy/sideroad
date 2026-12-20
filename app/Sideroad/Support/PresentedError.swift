@@ -112,6 +112,18 @@ struct PresentedError: Identifiable {
             return String(localized: "Pairing files need iOS 17.4 or later.")
         case .PairingFileNotTaken:
             return String(localized: "This app doesn’t take a pairing file.")
+        case .IncorrectPassword:
+            return String(localized: "The password is incorrect.")
+        case .IncorrectCredentials:
+            return String(localized: "Your Apple Account or password is incorrect.")
+        case .AccountLocked:
+            return String(localized: "This Apple Account is locked for security reasons. Unlock it at iforgot.apple.com, then try again.")
+        case .AnisetteRejected:
+            return String(localized: "Apple refused the Anisette data of this Mac. Reset the Anisette data in Settings > Advanced, then try again.")
+        case .AppleUnavailable:
+            return String(localized: "Apple’s servers are temporarily unavailable. Please try again later.")
+        case .UnsupportedSignInStep(let step):
+            return String(localized: "Apple asks for a step that Sideroad doesn’t support (\(step)). Complete it at account.apple.com, then try again.")
         case .AppleAuthentication(_, let message):
             return message
         case .AnisetteServerUnreachable:

@@ -2,12 +2,25 @@ import Foundation
 import Security
 import os
 
-/// Secrets of the accounts, kept in a single Keychain item: the app is
-/// signed ad hoc, so macOS asks again for access to each item after every
-/// update.
-final class SecretStore: SigningKeyStore, @unchecked Sendable {
+/// Secrets of the accounts and the Anisette identity of this Mac, kept in a
+/// single Keychain item: the app is signed ad hoc, so macOS asks again for
+/// access to each item after every update.
+final class SecretStore: SigningKeyStore, AnisetteIdentityStore,
+    @unchecked Sendable
+{
     private struct Secrets: Codable {
+        var anisette: StoredIdentity?
         var accounts: [String: AccountSecrets] = [:]
+    }
+
+    private struct StoredIdentity: Codable {
+        var deviceID: String
+        var provisioningData: Data
+
+        enum CodingKeys: String, CodingKey {
+            case deviceID = "device_id"
+            case provisioningData = "provisioning_data"
+        }
     }
 
     private struct AccountSecrets: Codable {
@@ -59,6 +72,43 @@ final class SecretStore: SigningKeyStore, @unchecked Sendable {
     /// Removes the token and the keys of the account.
     func removeAccount(adsid: String) throws {
         try updateSecrets { $0.accounts[adsid] = nil }
+    }
+
+    /// Forgets the Anisette identity, so that a new one is provisioned at
+    /// the next use.
+    func removeAnisetteIdentity() throws {
+        try updateSecrets { $0.anisette = nil }
+    }
+
+    // MARK: AnisetteIdentityStore
+
+    func anisetteIdentity() -> AnisetteIdentity? {
+        do {
+            return try withSecrets { secrets in
+                secrets.anisette.map {
+                    AnisetteIdentity(
+                        deviceId: $0.deviceID,
+                        provisioningData: $0.provisioningData
+                    )
+                }
+            }
+        } catch {
+            Logger.secrets.error("Cannot read the Anisette identity: \(error)")
+            return nil
+        }
+    }
+
+    func saveAnisetteIdentity(identity: AnisetteIdentity) {
+        do {
+            try updateSecrets {
+                $0.anisette = StoredIdentity(
+                    deviceID: identity.deviceId,
+                    provisioningData: identity.provisioningData
+                )
+            }
+        } catch {
+            Logger.secrets.error("Cannot save the Anisette identity: \(error)")
+        }
     }
 
     // MARK: SigningKeyStore

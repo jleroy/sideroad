@@ -1,4 +1,3 @@
-use sideroad_store::get_data_path;
 use sideroad_utils::{Device, SignerApp};
 
 use crate::devices;
@@ -50,7 +49,7 @@ fn pairing_file_path(app: SignerApp, os_version: (u32, u32)) -> Option<&'static 
 /// Installs the remote pairing file of the device in the app.
 async fn install(device: &Device, bundle_identifier: &str, path: &str) -> Result<()> {
     Ok(device
-        .install_remote_pairing_record(&bundle_identifier.to_owned(), path, get_data_path())
+        .install_remote_pairing_record(&bundle_identifier.to_owned(), path, crate::data_path())
         .await?)
 }
 

@@ -1,95 +1,54 @@
-use omnisette::AnisetteConfiguration;
 use reqwest::header::HeaderName;
 use std::sync::Arc;
-use tokio::sync::Mutex;
 
 use plist::{Dictionary, Value};
 use reqwest::Client;
 use reqwest::header::HeaderMap;
 use reqwest::header::HeaderValue;
+use sideroad_auth::Anisette;
 use uuid::Uuid;
 
 use crate::Error;
 
-use crate::auth::Account;
-use crate::auth::anisette_data::AnisetteData;
 use crate::developer::qh::QHResponseMeta;
 use crate::developer::v1::V1ErrorResponse;
 
 pub struct DeveloperSession {
-    anisette: Arc<Mutex<AnisetteData>>,
+    anisette: Arc<Anisette>,
     client: Client,
-    adsid: String,          // from grandslam's SPD "adsid"
-    xcode_gs_token: String, // requested from spd initially // com.apple.gs.xcode.auth
+    adsid: String,
+    gs_token: String,
 }
 
 impl DeveloperSession {
-    pub async fn using_account(account: Account) -> Result<Self, Error> {
-        let adsid = account
-            .spd
-            .as_ref()
-            .unwrap()
-            .get("adsid")
-            .unwrap()
-            .as_string()
-            .unwrap();
-        let xcode_gs_token = account
-            .get_app_token("com.apple.gs.xcode.auth")
-            .await?
-            .auth_token;
-
-        Ok(DeveloperSession {
-            anisette: account.anisette.clone(),
-            client: account.client.clone(),
-            adsid: adsid.into(),
-            xcode_gs_token,
-        })
-    }
-
-    pub async fn new(
-        adsid: String,
-        xcode_gs_token: String,
-        config: AnisetteConfiguration,
-    ) -> Result<Self, Error> {
-        let anisette = AnisetteData::new(config).await?;
-        Self::new_with_anisette(adsid, xcode_gs_token, Arc::new(Mutex::new(anisette))).await
-    }
-
-    pub async fn new_with_anisette(
-        adsid: String,
-        xcode_gs_token: String,
-        anisette: Arc<Mutex<AnisetteData>>,
-    ) -> Result<Self, Error> {
-        let s = Self::new_unchecked(adsid, xcode_gs_token, anisette)?;
-
-        // we test the session by listing teams
-        // if this fails, the session is invalid (obviously)
-        s.qh_list_teams().await?;
-
-        Ok(s)
-    }
-
     /// Opens a session without testing it: its first request tells whether
     /// it's valid.
     pub fn new_unchecked(
         adsid: String,
-        xcode_gs_token: String,
-        anisette: Arc<Mutex<AnisetteData>>,
+        gs_token: String,
+        anisette: Arc<Anisette>,
     ) -> Result<Self, Error> {
         Ok(Self {
             anisette,
             client: crate::client()?,
             adsid,
-            xcode_gs_token,
+            gs_token,
         })
+    }
+
+    /// Opens a session and tests it by listing the teams.
+    pub async fn new_with_anisette(
+        adsid: String,
+        gs_token: String,
+        anisette: Arc<Anisette>,
+    ) -> Result<Self, Error> {
+        let session = Self::new_unchecked(adsid, gs_token, anisette)?;
+        session.qh_list_teams().await?;
+        Ok(session)
     }
 
     pub fn adsid(&self) -> &String {
         &self.adsid
-    }
-
-    pub fn xcode_gs_token(&self) -> &String {
-        &self.xcode_gs_token
     }
 }
 
@@ -100,7 +59,10 @@ impl DeveloperSession {
         body: Option<Dictionary>,
     ) -> Result<Dictionary, Error> {
         let mut headers = HeaderMap::new();
-        headers.insert("Content-Type", HeaderValue::from_static("text/x-xml-plist"));
+        headers.insert(
+            "Content-Type",
+            HeaderValue::from_static("text/x-xml-plist"),
+        );
         headers.insert("Accept", HeaderValue::from_static("text/x-xml-plist"));
         self.insert_identity_headers(&mut headers).await;
         self.insert_anisette_headers(&mut headers).await?;
@@ -156,17 +118,25 @@ impl DeveloperSession {
         self.insert_identity_headers(&mut headers).await;
         match request_type {
             Some(RequestType::Get) => {
-                headers.insert("X-HTTP-Method-Override", HeaderValue::from_static("GET"));
+                headers.insert(
+                    "X-HTTP-Method-Override",
+                    HeaderValue::from_static("GET"),
+                );
             }
             Some(RequestType::Delete) => {
-                headers.insert("X-HTTP-Method-Override", HeaderValue::from_static("DELETE"));
+                headers.insert(
+                    "X-HTTP-Method-Override",
+                    HeaderValue::from_static("DELETE"),
+                );
             }
             _ => {}
         }
         self.insert_anisette_headers(&mut headers).await?;
 
         let mut request_builder = match request_type {
-            Some(RequestType::Patch) => self.client.patch(url).headers(headers.clone()),
+            Some(RequestType::Patch) => {
+                self.client.patch(url).headers(headers.clone())
+            }
             Some(RequestType::Post) | _ if body.is_some() => {
                 self.client.post(url).headers(headers.clone())
             }
@@ -189,9 +159,12 @@ impl DeveloperSession {
             return Ok(serde_json::Value::Null);
         }
 
-        let response_json: serde_json::Value = serde_json::from_str(&response_text)?;
+        let response_json: serde_json::Value =
+            serde_json::from_str(&response_text)?;
 
-        if let Ok(errors) = serde_json::from_value::<V1ErrorResponse>(response_json.clone()) {
+        if let Ok(errors) =
+            serde_json::from_value::<V1ErrorResponse>(response_json.clone())
+        {
             return Err(errors.errors[0].to_error(url.to_string()));
         }
 
@@ -211,31 +184,25 @@ impl DeveloperSession {
         );
         headers.insert(
             "X-Apple-GS-Token",
-            HeaderValue::from_str(&self.xcode_gs_token).unwrap(),
+            HeaderValue::from_str(&self.gs_token).unwrap(),
         );
     }
 
-    async fn insert_anisette_headers(&self, headers: &mut HeaderMap) -> Result<(), Error> {
-        let valid_anisette = self.get_anisette().await?;
-        for (k, v) in valid_anisette.generate_headers(false, true, true) {
-            headers.insert(
-                HeaderName::from_bytes(k.as_bytes()).unwrap(),
-                HeaderValue::from_str(&v).unwrap(),
-            );
-        }
-        if let Ok(locale) = valid_anisette.get_header("x-apple-locale") {
-            headers.insert("X-Apple-Locale", HeaderValue::from_str(&locale).unwrap());
+    async fn insert_anisette_headers(
+        &self,
+        headers: &mut HeaderMap,
+    ) -> Result<(), Error> {
+        let anisette = self.anisette.headers().await?;
+        let locale = sideroad_auth::Locale::new(&crate::locale::locale())
+            .unwrap_or_default();
+        for (name, value) in anisette.xcode(&locale) {
+            let name = HeaderName::from_bytes(name.as_bytes())
+                .map_err(|_| Error::DeveloperSessionRequestFailed)?;
+            let value = HeaderValue::from_str(&value)
+                .map_err(|_| Error::DeveloperSessionRequestFailed)?;
+            headers.insert(name, value);
         }
         Ok(())
-    }
-
-    // TODO: deduplicate?
-    pub async fn get_anisette(&self) -> Result<AnisetteData, Error> {
-        let mut locked = self.anisette.lock().await;
-        if locked.needs_refresh() {
-            *locked = locked.refresh().await?;
-        }
-        Ok(locked.clone())
     }
 }
 

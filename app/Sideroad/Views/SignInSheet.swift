@@ -126,13 +126,24 @@ private struct TwoFactorForm: View {
             } header: {
                 SheetHeader(
                     title: "Enter the Verification Code",
-                    message: request.bySms
-                        ? "Enter the code sent by SMS to your phone number."
-                        : "Enter the code shown on your other Apple devices."
+                    message: message
                 )
             }
         }
         .onAppear { isCodeFocused = true }
+    }
+
+    private var message: LocalizedStringKey {
+        switch (request.incorrectCode, request.bySms) {
+        case (false, true):
+            "Enter the code sent by SMS to your phone number."
+        case (false, false):
+            "Enter the code shown on your other Apple devices."
+        case (true, true):
+            "The code is incorrect. Enter the code sent by SMS to your phone number."
+        case (true, false):
+            "The code is incorrect. Enter the code shown on your other Apple devices."
+        }
     }
 }
 
@@ -218,8 +229,8 @@ private final class SignInModel {
                     title: String(localized: "You couldn’t be signed in."),
                     message: message
                 )
-            } catch let error as SideroadError where error == .AnisetteServerUnreachable || error == .AppleServersUnreachable {
-                // The message already says what to check.
+            } catch let error as SideroadError where error.explainsItself {
+                // The message already says what to do.
                 presentedError = PresentedError(
                     title: String(localized: "You couldn’t be signed in."),
                     error: error
@@ -275,5 +286,21 @@ private final class TwoFactorForwarder: TwoFactorPrompt {
 
     func requestCode(info: TwoFactorPromptInfo) async -> TwoFactorAnswer {
         await model.requestCode(info)
+    }
+}
+
+private extension SideroadError {
+    /// Whether the message says what to do, without suggesting to reset the
+    /// Anisette data.
+    var explainsItself: Bool {
+        switch self {
+        case .AnisetteServerUnreachable, .AppleServersUnreachable,
+             .IncorrectPassword, .IncorrectCredentials, .AccountLocked,
+             .AnisetteRejected,
+             .AppleUnavailable, .UnsupportedSignInStep:
+            true
+        default:
+            false
+        }
     }
 }

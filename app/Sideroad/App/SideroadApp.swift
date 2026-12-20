@@ -5,7 +5,7 @@ struct SideroadApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
-        initialize(locale: AppLanguage.appleLocale)
+        initialize()
     }
 
     var body: some Scene {

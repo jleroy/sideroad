@@ -29,7 +29,7 @@ final class AccountsModel {
     /// Talks to Apple; replaced when the Anisette server changes or its data
     /// is reset.
     private(set) var backend: Backend
-    let secrets = SecretStore()
+    let secrets: SecretStore
 
     private enum DefaultsKey {
         static let accounts = "accounts"
@@ -52,8 +52,10 @@ final class AccountsModel {
         let server = UserDefaults.standard.string(
             forKey: DefaultsKey.anisetteServer
         )
-        backend = (try? Backend(anisetteServer: server))
-            ?? (try! Backend(anisetteServer: nil))
+        let secrets = SecretStore()
+        self.secrets = secrets
+        backend = (try? Self.backend(server: server, secrets: secrets))
+            ?? (try! Self.backend(server: nil, secrets: secrets))
         load()
         selectedID = (signingAccount ?? accounts.first)?.id
     }
@@ -429,7 +431,7 @@ final class AccountsModel {
         var server = server.trimmingCharacters(in: .whitespaces)
         while server.hasSuffix("/") { server.removeLast() }
         do {
-            backend = try Backend(anisetteServer: server)
+            backend = try Self.backend(server: server, secrets: secrets)
             defaults.set(server.isEmpty ? nil : server,
                          forKey: DefaultsKey.anisetteServer)
             return true
@@ -442,15 +444,31 @@ final class AccountsModel {
         }
     }
 
+    /// Forgets the Anisette identity of this Mac: Apple then expires the
+    /// sessions of every account.
     func resetAnisetteData() {
         do {
-            try Sideroad.resetAnisetteData()
-            backend = try Backend(anisetteServer: anisetteServer())
+            try secrets.removeAnisetteIdentity()
+            backend = try Self.backend(
+                server: anisetteServer(),
+                secrets: secrets
+            )
         } catch {
             presentedError = PresentedError(
                 title: String(localized: "The Anisette data could not be reset."),
                 error: error
             )
         }
+    }
+
+    private static func backend(
+        server: String?,
+        secrets: SecretStore
+    ) throws -> Backend {
+        try Backend(
+            anisetteServer: server,
+            locale: AppLanguage.appleLocale,
+            identities: secrets
+        )
     }
 }

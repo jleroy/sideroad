@@ -29,8 +29,8 @@ where
         .map_err(SideroadError::unexpected)?
 }
 
-/// Like [`spawn`], for operations whose callbacks block their thread while
-/// waiting for the user (two-factor code, certificate reset confirmation).
+/// Like [`spawn`], for operations whose callbacks block their thread, such
+/// as the stores of the app reading the Keychain.
 ///
 /// The future runs on a dedicated blocking thread, so waiting there does not
 /// stall the other tasks of the runtime.
@@ -45,13 +45,6 @@ where
         .spawn_blocking(move || handle.block_on(make_future()))
         .await
         .map_err(SideroadError::unexpected)?
-}
-
-/// Waits for a future from Swift while on a blocking thread.
-///
-/// Only call this from a closure run by [`spawn_blocking`].
-pub(crate) fn wait_for<F: Future>(future: F) -> F::Output {
-    futures::executor::block_on(future)
 }
 
 /// Runs `future` to completion on a new single-threaded runtime, for futures

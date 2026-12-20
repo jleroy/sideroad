@@ -1,15 +1,11 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use sideroad_core::auth::anisette_data::AnisetteData;
-use sideroad_core::auth::{
-    Account, TwoFactorAction, TwoFactorMethod, TwoFactorRequest,
-};
+use sideroad_auth::grandslam::{self, Challenge, CodeMethod};
+use sideroad_auth::{Anisette, GrandSlam, Locale, SignIn};
+use sideroad_core::CertificateIdentity;
 use sideroad_core::developer::DeveloperSession;
 use sideroad_core::developer::qh::teams::Team;
-use sideroad_core::{AnisetteConfiguration, CertificateIdentity};
-use sideroad_store::get_data_path;
 
 use crate::devices::DeviceKind;
 use crate::error::{Result, SideroadError};
@@ -37,25 +33,53 @@ pub trait SigningKeyStore: Send + Sync {
     fn save_signing_key(&self, adsid: String, team_id: String, key: String);
 }
 
+/// Identity of this Mac for Apple, created by the Anisette server: Apple
+/// binds the sessions to it.
+#[derive(Clone, uniffi::Record)]
+pub struct AnisetteIdentity {
+    /// Random identifier of the Mac, as a UUID.
+    pub device_id: String,
+    /// What ADI keeps after provisioning (`adi.pb`).
+    pub provisioning_data: Vec<u8>,
+}
+
+/// Keeps the Anisette identity of this Mac. Called from background threads,
+/// the first time Anisette data is needed.
+#[uniffi::export(with_foreign)]
+pub trait AnisetteIdentityStore: Send + Sync {
+    fn anisette_identity(&self) -> Option<AnisetteIdentity>;
+    /// Saves the identity created by a provisioning.
+    fn save_anisette_identity(&self, identity: AnisetteIdentity);
+}
+
+/// Adapts the store of the app to `sideroad_auth`.
+struct IdentityStore(Arc<dyn AnisetteIdentityStore>);
+
+impl sideroad_auth::IdentityStore for IdentityStore {
+    fn identity(&self) -> Option<sideroad_auth::Identity> {
+        let identity = self.0.anisette_identity()?;
+        let device_id = uuid::Uuid::parse_str(&identity.device_id).ok()?;
+        Some(sideroad_auth::Identity {
+            device_id: device_id.into_bytes(),
+            provisioning_data: identity.provisioning_data,
+        })
+    }
+
+    fn save_identity(&self, identity: &sideroad_auth::Identity) {
+        self.0.save_anisette_identity(AnisetteIdentity {
+            device_id: uuid::Uuid::from_bytes(identity.device_id)
+                .hyphenated()
+                .to_string()
+                .to_uppercase(),
+            provisioning_data: identity.provisioning_data.clone(),
+        });
+    }
+}
+
 /// Address of the anisette server used when none is chosen.
 #[uniffi::export]
 pub fn default_anisette_server() -> String {
-    AnisetteConfiguration::default()
-        .anisette_url_v3()
-        .to_owned()
-}
-
-/// Deletes the anisette data of this Mac, so that a new identity is
-/// provisioned at the next use. Create a new [`Backend`] afterwards: Apple
-/// then expires the sessions of every account.
-#[uniffi::export]
-pub fn reset_anisette_data() -> Result<()> {
-    let path = get_data_path().join("state.plist");
-    match std::fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(e.into()),
-    }
+    sideroad_auth::anisette::DEFAULT_SERVER.to_owned()
 }
 
 /// Talks to Apple for the app. It keeps nothing but the anisette data in
@@ -63,39 +87,13 @@ pub fn reset_anisette_data() -> Result<()> {
 /// call.
 #[derive(uniffi::Object)]
 pub struct Backend {
-    anisette_server: Option<String>,
-    /// Anisette data shared by all the calls: it belongs to the machine, not
-    /// to an account, and setting it up takes several requests.
-    anisette: Mutex<Option<Arc<tokio::sync::Mutex<AnisetteData>>>>,
-    /// Sets up the anisette data once when several calls need it at once.
-    anisette_setup: tokio::sync::Mutex<()>,
+    /// Shared by all the calls: it belongs to the machine, not to an
+    /// account.
+    anisette: Arc<Anisette>,
+    grandslam: GrandSlam,
 }
 
 impl Backend {
-    fn anisette_configuration(&self) -> AnisetteConfiguration {
-        let configuration = AnisetteConfiguration::default()
-            .set_configuration_path(get_data_path());
-        match &self.anisette_server {
-            Some(server) => configuration.set_anisette_url_v3(server.clone()),
-            None => configuration,
-        }
-    }
-
-    async fn anisette(&self) -> Result<Arc<tokio::sync::Mutex<AnisetteData>>> {
-        if let Some(anisette) = self.anisette.lock().unwrap().clone() {
-            return Ok(anisette);
-        }
-        let _setup = self.anisette_setup.lock().await;
-        if let Some(anisette) = self.anisette.lock().unwrap().clone() {
-            return Ok(anisette);
-        }
-        let anisette = Arc::new(tokio::sync::Mutex::new(
-            AnisetteData::new(self.anisette_configuration()).await?,
-        ));
-        *self.anisette.lock().unwrap() = Some(anisette.clone());
-        Ok(anisette)
-    }
-
     /// Opens a developer session, which lists the teams to test it.
     async fn open_session(
         &self,
@@ -104,7 +102,7 @@ impl Backend {
         DeveloperSession::new_with_anisette(
             account.adsid.clone(),
             account.gs_token.clone(),
-            self.anisette().await?,
+            self.anisette.clone(),
         )
         .await
         .map_err(SideroadError::from)
@@ -120,7 +118,7 @@ impl Backend {
         let session = DeveloperSession::new_unchecked(
             account.adsid.clone(),
             account.gs_token.clone(),
-            self.anisette().await?,
+            self.anisette.clone(),
         )?;
         // Listing the teams tests the session too.
         let teams = session.qh_list_teams().await?.teams;
@@ -287,6 +285,8 @@ pub struct TrustedPhoneNumber {
 pub struct TwoFactorPromptInfo {
     /// Whether the code was sent by SMS rather than to trusted devices.
     pub by_sms: bool,
+    /// Whether the previous code was incorrect.
+    pub incorrect_code: bool,
     /// Numbers the code can be sent to by SMS.
     pub phone_numbers: Vec<TrustedPhoneNumber>,
 }
@@ -312,26 +312,31 @@ pub trait TwoFactorPrompt: Send + Sync {
 #[uniffi::export]
 impl Backend {
     /// Uses this anisette server, or the default one when `None` or empty.
+    /// `locale`, such as `fr_FR`, is the language of Apple's messages.
     #[uniffi::constructor]
-    pub fn new(anisette_server: Option<String>) -> Result<Arc<Self>> {
-        let anisette_server = anisette_server
-            .map(|s| s.trim().trim_end_matches('/').to_owned())
-            .filter(|s| !s.is_empty());
-        if let Some(server) = &anisette_server {
-            let valid = server
-                .strip_prefix("https://")
-                .or_else(|| server.strip_prefix("http://"))
-                .is_some_and(|host| {
-                    !host.is_empty() && !host.contains(char::is_whitespace)
-                });
-            if !valid {
-                return Err(SideroadError::InvalidAnisetteServer);
-            }
-        }
+    pub fn new(
+        anisette_server: Option<String>,
+        locale: String,
+        identities: Arc<dyn AnisetteIdentityStore>,
+    ) -> Result<Arc<Self>> {
+        let anisette_server =
+            anisette_server.filter(|server| !server.trim().is_empty());
+        let http =
+            sideroad_auth::http_client().map_err(SideroadError::failed)?;
+        let anisette = Anisette::new(
+            http.clone(),
+            anisette_server.as_deref(),
+            Arc::new(IdentityStore(identities)),
+        )
+        .map_err(|_| SideroadError::InvalidAnisetteServer)?;
+        let anisette = Arc::new(anisette);
+        // Until the developer API is rewritten, it reads the locale here.
+        sideroad_core::set_locale(&locale);
+        let locale = Locale::new(&locale).unwrap_or_default();
+        let grandslam = GrandSlam::new(http, anisette.clone(), locale);
         Ok(Arc::new(Backend {
-            anisette_server,
-            anisette: Mutex::new(None),
-            anisette_setup: tokio::sync::Mutex::const_new(()),
+            anisette,
+            grandslam,
         }))
     }
 
@@ -343,62 +348,35 @@ impl Backend {
         password: String,
         prompt: Arc<dyn TwoFactorPrompt>,
     ) -> Result<SignedInAccount> {
-        runtime::spawn_blocking(move || async move {
-            let cancelled = AtomicBool::new(false);
-
-            let anisette = self.anisette().await?.lock().await.clone();
-            let result = Account::login_with_anisette(
-                || Ok((email.clone(), password.clone())),
-                |request: TwoFactorRequest| {
-                    let info = TwoFactorPromptInfo {
-                        by_sms: request.method == TwoFactorMethod::Sms,
-                        phone_numbers: request
-                            .trusted_phone_numbers
-                            .iter()
-                            .map(|p| TrustedPhoneNumber {
-                                id: p.id,
-                                last_digits: p.last_two_digits.clone(),
-                            })
-                            .collect(),
-                    };
-                    match runtime::wait_for(prompt.request_code(info)) {
-                        TwoFactorAnswer::Code { code } => {
-                            Ok(TwoFactorAction::SubmitCode(code))
-                        }
-                        TwoFactorAnswer::SendSms { phone_number_id } => {
-                            Ok(TwoFactorAction::SendSms(phone_number_id))
-                        }
-                        TwoFactorAnswer::Cancel => {
-                            cancelled.store(true, Ordering::Relaxed);
-                            Err("cancelled".to_string())
-                        }
+        runtime::spawn(async move {
+            let mut step = self.grandslam.sign_in(&email, &password).await?;
+            let account = loop {
+                match step {
+                    SignIn::Done(account) => break account,
+                    SignIn::NeedsCode(challenge) => {
+                        step = ask_code(challenge, prompt.as_ref()).await?;
                     }
-                },
-                anisette,
-            )
-            .await;
-
-            let account = match result {
-                Ok(account) => account,
-                Err(_) if cancelled.load(Ordering::Relaxed) => {
-                    return Err(SideroadError::Cancelled);
                 }
-                Err(e) => return Err(e.into()),
             };
-
-            let name = account
-                .get_account_name()
-                .ok_or(sideroad_core::Error::AccountNameMissing)?;
-            let first_name = account.get_name().0;
-            let session = DeveloperSession::using_account(account).await?;
+            let name = account.name.clone().ok_or_else(|| {
+                SideroadError::failed(
+                    "Apple didn't give the name of the account.",
+                )
+            })?;
+            let gs_token = account.gs_token().await?;
+            let session = DeveloperSession::new_unchecked(
+                account.adsid.0.clone(),
+                gs_token.0.clone(),
+                self.anisette.clone(),
+            )?;
             let teams = session.qh_list_teams().await?.teams;
             Ok(SignedInAccount {
                 credentials: AccountCredentials {
-                    adsid: session.adsid().clone(),
-                    gs_token: session.xcode_gs_token().clone(),
+                    adsid: account.adsid.0,
+                    gs_token: gs_token.0,
                 },
                 name,
-                first_name,
+                first_name: account.first_name,
                 teams: teams.iter().map(TeamInfo::from).collect(),
             })
         })
@@ -624,5 +602,45 @@ impl Backend {
                 .ok_or(SideroadError::CertificateExportFailed)
         })
         .await
+    }
+}
+
+/// Asks the user for the code until it's correct, sending it by SMS on
+/// request. Returns the next step of the sign-in.
+async fn ask_code(
+    mut challenge: Challenge,
+    prompt: &dyn TwoFactorPrompt,
+) -> Result<SignIn> {
+    let mut incorrect_code = false;
+    loop {
+        let info = TwoFactorPromptInfo {
+            by_sms: matches!(challenge.method, CodeMethod::Sms { .. }),
+            incorrect_code,
+            phone_numbers: challenge
+                .phone_numbers
+                .iter()
+                .map(|number| TrustedPhoneNumber {
+                    id: number.id,
+                    last_digits: number.last_digits.clone(),
+                })
+                .collect(),
+        };
+        match prompt.request_code(info).await {
+            TwoFactorAnswer::Cancel => return Err(SideroadError::Cancelled),
+            TwoFactorAnswer::SendSms { phone_number_id } => {
+                challenge.send_sms(phone_number_id).await?;
+                incorrect_code = false;
+            }
+            TwoFactorAnswer::Code { code } => {
+                match challenge.submit(&code).await {
+                    Err(grandslam::Error::Apple { code, .. })
+                        if code == crate::error::INCORRECT_CODE =>
+                    {
+                        incorrect_code = true;
+                    }
+                    result => return Ok(result?),
+                }
+            }
+        }
     }
 }

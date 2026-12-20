@@ -1,13 +1,12 @@
-pub mod auth;
 pub mod developer;
 mod locale;
 mod utils;
 
 pub use locale::set_locale;
 
-pub use apple_codesign::{AppleCodesignError, SettingsScope, SigningSettings, UnifiedSigner};
-
-pub use omnisette::AnisetteConfiguration;
+pub use apple_codesign::{
+    AppleCodesignError, SettingsScope, SigningSettings, UnifiedSigner,
+};
 
 pub use utils::{CertificateIdentity, MachO, MachOExt, MobileProvision};
 
@@ -24,7 +23,9 @@ pub enum Error {
     ProvisioningProfileMissing,
     #[error("Certificate error: {0}")]
     Certificate(String),
-    #[error("Developer API error {result_code} (HTTP {http_code:?}): {message} [URL: {url}]")]
+    #[error(
+        "Developer API error {result_code} (HTTP {http_code:?}): {message} [URL: {url}]"
+    )]
     DeveloperApi {
         url: String,
         result_code: i64,
@@ -42,14 +43,8 @@ pub enum Error {
     },
     #[error("Request to developer session failed")]
     DeveloperSessionRequestFailed,
-    #[error("Authentication SRP error {0}: {1}")]
-    AuthSrpWithMessage(i64, String),
-    #[error("Apple authentication error {0}: {1}")]
-    AppleAuthentication(i64, String),
     #[error("The team has reached its limit of development certificates")]
     CertificateLimitReached,
-    #[error("Authentication extra step required: {0}")]
-    ExtraStep(String),
     #[error("Failed to parse")]
     Parse, // TODO: better parsing errors
     #[error("I/O error: {0}")]
@@ -67,11 +62,7 @@ pub enum Error {
     #[error("Reqwest error: {0}")]
     Reqwest(#[from] reqwest::Error),
     #[error("Anisette error: {0}")]
-    Anisette(#[from] omnisette::AnisetteError),
-    #[error("Apple didn't return the name of the account")]
-    AccountNameMissing,
-    #[error("The Anisette server didn't answer in time")]
-    AnisetteTimeout,
+    Anisette(#[from] sideroad_auth::anisette::Error),
     #[error("Serde JSON error: {0}")]
     SerdeJson(#[from] serde_json::Error),
     #[error("RSA error: {0}")]
@@ -82,12 +73,8 @@ pub enum Error {
     PKCS8(#[from] rsa::pkcs8::Error),
     #[error("RCGen error: {0}")]
     RcGen(#[from] rcgen::Error),
-    #[error("AES-GCM error: {0}")]
-    AesGcm(#[from] aes_gcm::Error),
     #[error("AES-GCM slice error: {0}")]
     Slice(#[from] std::array::TryFromSliceError),
-    #[error("Invalid key length for AES-GCM: {0}")]
-    SHA2(#[from] sha2::digest::InvalidLength),
 }
 
 pub fn client() -> Result<reqwest::Client, Error> {
@@ -108,9 +95,13 @@ impl Error {
     /// connection or timeout.
     pub fn is_connection_failure(&self) -> bool {
         let error = match self {
-            Error::AnisetteTimeout => return true,
+            Error::Anisette(sideroad_auth::anisette::Error::Timeout) => {
+                return true;
+            }
             Error::Reqwest(error) => error,
-            Error::Anisette(omnisette::AnisetteError::ReqwestError(error)) => error,
+            Error::Anisette(sideroad_auth::anisette::Error::Network(error)) => {
+                error
+            }
             _ => return false,
         };
         error.is_connect() || error.is_timeout()
