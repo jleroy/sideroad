@@ -10,18 +10,18 @@ struct Account: Codable, Identifiable, Hashable {
     var firstName: String
     /// Teams of the account, in Apple's order.
     var teams: [TeamInfo]
-    /// Team chosen to sign apps; `nil` for the first team.
-    var selectedTeamID: String?
 
     /// First name, or the account name when Apple didn't give one.
     var displayName: String {
         firstName.isEmpty ? name : firstName
     }
+}
 
-    /// Team used to sign apps: the chosen one, or else the first team.
-    var signingTeamID: String? {
-        selectedTeamID ?? teams.first?.id
-    }
+/// A team of an account, chosen to sign apps.
+struct TeamChoice: Hashable {
+    /// `adsid` of the account.
+    let accountID: String
+    let teamID: String
 }
 
 extension TeamInfo: Codable {

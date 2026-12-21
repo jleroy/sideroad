@@ -9,14 +9,20 @@ import UniformTypeIdentifiers
 @Observable
 final class AccountsModel {
     private(set) var accounts: [Account] = []
-    /// Account used to sign apps.
-    private(set) var signingAccountID: String?
+    /// Team preselected to sign the apps opened, chosen in the settings.
+    private(set) var defaultTeam: TeamChoice?
     /// Identifier of the account shown in the settings.
     var selectedID: String?
     /// Whether the sign-in sheet is shown in the settings.
     var isSigningIn = false
     /// Address filled in the sign-in sheet when it opens.
     var signInEmail = ""
+    /// Whether the sign-in was asked from the Team menu: the account then
+    /// signs the app if it has only one team.
+    var signInChoosesTeam = false
+    /// Team of the account signed in from the Team menu, until the menu
+    /// takes it.
+    var teamChosenAtSignIn: TeamChoice?
 
     /// Accounts whose teams are being asked to Apple.
     private(set) var refreshingTeams: Set<String> = []
@@ -33,7 +39,8 @@ final class AccountsModel {
 
     private enum DefaultsKey {
         static let accounts = "accounts"
-        static let signingAccountID = "signingAccountID"
+        static let defaultAccountID = "defaultAccountID"
+        static let defaultTeamID = "defaultTeamID"
         static let anisetteServer = "anisetteServer"
     }
 
@@ -43,10 +50,6 @@ final class AccountsModel {
         accounts.first { $0.id == selectedID }
     }
 
-    /// Account used to sign apps.
-    var signingAccount: Account? {
-        accounts.first { $0.id == signingAccountID }
-    }
 
     init() {
         let server = UserDefaults.standard.string(
@@ -57,7 +60,7 @@ final class AccountsModel {
         backend = (try? Self.backend(server: server, secrets: secrets))
             ?? (try! Self.backend(server: nil, secrets: secrets))
         load()
-        selectedID = (signingAccount ?? accounts.first)?.id
+        selectedID = accounts.first?.id
     }
 
     // MARK: Saving
@@ -73,7 +76,11 @@ final class AccountsModel {
                 )
             }
         }
-        signingAccountID = defaults.string(forKey: DefaultsKey.signingAccountID)
+        if let accountID = defaults.string(forKey: DefaultsKey.defaultAccountID),
+           let teamID = defaults.string(forKey: DefaultsKey.defaultTeamID) {
+            defaultTeam = TeamChoice(accountID: accountID, teamID: teamID)
+        }
+        forgetDefaultTeamIfGone()
     }
 
     private func save() {
@@ -83,7 +90,8 @@ final class AccountsModel {
         if let data = try? JSONEncoder().encode(accounts) {
             defaults.set(data, forKey: DefaultsKey.accounts)
         }
-        defaults.set(signingAccountID, forKey: DefaultsKey.signingAccountID)
+        defaults.set(defaultTeam?.accountID, forKey: DefaultsKey.defaultAccountID)
+        defaults.set(defaultTeam?.teamID, forKey: DefaultsKey.defaultTeamID)
     }
 
     /// What Apple needs to act on behalf of the account. Fails with an
@@ -95,12 +103,14 @@ final class AccountsModel {
         return AccountCredentials(adsid: account.id, gsToken: token)
     }
 
-    /// The account and team that sign apps, or `nil` without an account.
-    func signingContext() throws -> SigningAccount? {
-        guard let account = signingAccount else { return nil }
+    /// The account and team that sign the app, or `nil` without a team.
+    func signingContext(chosen: TeamChoice?) throws -> SigningAccount? {
+        guard let team = signingTeam(chosen: chosen),
+              let account = account(of: team)
+        else { return nil }
         return SigningAccount(
             credentials: try credentials(of: account),
-            teamId: account.signingTeamID ?? "",
+            teamId: team.teamID,
             keys: secrets
         )
     }
@@ -118,12 +128,10 @@ final class AccountsModel {
             return
         }
         accounts.removeAll { $0.id == account.id }
-        if signingAccountID == account.id {
-            signingAccountID = accounts.first?.id
-        }
+        forgetDefaultTeamIfGone()
         save()
         if selectedID == account.id {
-            selectedID = (signingAccount ?? accounts.first)?.id
+            selectedID = accounts.first?.id
         }
     }
 
@@ -134,43 +142,71 @@ final class AccountsModel {
         isSigningIn = true
     }
 
-    /// Saves the account signed in, used to sign apps from now on, and shows
-    /// it.
+    /// Saves the account signed in and shows it. Asked from the Team menu,
+    /// the account signs the app if it has only one team.
     func didSignIn(_ signedIn: SignedInAccount) throws {
         let adsid = signedIn.credentials.adsid
         try secrets.saveGSToken(signedIn.credentials.gsToken, adsid: adsid)
-        let previous = accounts.first { $0.id == adsid }
-        let teamIDs = signedIn.teams.map(\.id)
         let account = Account(
             id: adsid,
             name: signedIn.name,
             firstName: signedIn.firstName,
-            teams: signedIn.teams,
-            selectedTeamID: previous?.selectedTeamID
-                .flatMap { teamIDs.contains($0) ? $0 : nil }
+            teams: signedIn.teams
         )
+        if signInChoosesTeam, signedIn.teams.count == 1 {
+            teamChosenAtSignIn = TeamChoice(
+                accountID: adsid,
+                teamID: signedIn.teams[0].id
+            )
+        }
+        signInChoosesTeam = false
         accounts.removeAll { $0.id == adsid }
         accounts.append(account)
-        signingAccountID = adsid
+        forgetDefaultTeamIfGone()
         save()
         selectedID = adsid
     }
 
     // MARK: Teams
 
-    /// Team used to sign apps with the account: the chosen one, or else the
-    /// first team.
-    func teamID(of account: Account) -> String? {
-        account.signingTeamID
+    /// The account of the team, if it still has the team.
+    func account(of team: TeamChoice) -> Account? {
+        accounts.first { account in
+            account.id == team.accountID
+                && account.teams.contains { $0.id == team.teamID }
+        }
     }
 
-    /// Signs apps with this team of the account.
-    func selectTeam(_ teamID: String, of account: Account) {
-        guard let index = accounts.firstIndex(where: { $0.id == account.id })
-        else { return }
-        accounts[index].selectedTeamID = teamID
-        signingAccountID = account.id
+    /// Team that signs an app: the one chosen for it, else the default team,
+    /// else the only team of all the accounts. Never guessed among several.
+    func signingTeam(chosen: TeamChoice?) -> TeamChoice? {
+        if let chosen, account(of: chosen) != nil { return chosen }
+        if let defaultTeam, account(of: defaultTeam) != nil {
+            return defaultTeam
+        }
+        let teams = accounts.flatMap { account in
+            account.teams.map {
+                TeamChoice(accountID: account.id, teamID: $0.id)
+            }
+        }
+        return teams.count == 1 ? teams[0] : nil
+    }
+
+    /// Whether the user must choose the team that signs the app.
+    func needsTeamChoice(chosen: TeamChoice?) -> Bool {
+        !accounts.isEmpty && signingTeam(chosen: chosen) == nil
+    }
+
+    func setDefaultTeam(_ team: TeamChoice?) {
+        defaultTeam = team
         save()
+    }
+
+    /// The default team is no longer set once its account or team is gone.
+    private func forgetDefaultTeamIfGone() {
+        if let defaultTeam, account(of: defaultTeam) == nil {
+            self.defaultTeam = nil
+        }
     }
 
     /// Asks Apple for the teams of the account.
@@ -185,6 +221,7 @@ final class AccountsModel {
             guard let index = accounts.firstIndex(where: { $0.id == account.id })
             else { return }
             accounts[index].teams = teams
+            forgetDefaultTeamIfGone()
             save()
         } catch {
             presentedError = PresentedError(
@@ -215,12 +252,13 @@ final class AccountsModel {
     /// Sheet shown in the settings, which then presents the errors itself.
     var presentedTeamList: TeamList?
 
-    /// Shows a list of the team used for signing in the settings.
-    func showSigningTeamList(_ kind: TeamList.Kind) {
-        guard let account = signingAccount else { return }
+    /// Shows a list of the team that signs the app in the settings.
+    func showSigningTeamList(_ kind: TeamList.Kind, chosen: TeamChoice?) {
+        guard let choice = signingTeam(chosen: chosen),
+              let account = account(of: choice)
+        else { return }
         selectedID = account.id
-        let teamID = teamID(of: account)
-        if let team = account.teams.first(where: { $0.id == teamID }) {
+        if let team = account.teams.first(where: { $0.id == choice.teamID }) {
             presentedTeamList = TeamList(kind: kind, team: team, account: account)
         }
     }

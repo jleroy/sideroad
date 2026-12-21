@@ -17,6 +17,9 @@ final class SigningSession {
 
     let opened: OpenedPackage
     var options: SigningOptions
+    /// Team chosen in the Team menu for this app, which replaces the default
+    /// team.
+    var team: TeamChoice?
     private(set) var phase = Phase.idle
     /// Entitlements in the chosen entitlements file.
     private(set) var entitlementKeys: [String] = []
@@ -208,7 +211,8 @@ final class SigningSession {
         }
 
         let backend = accounts.backend
-        let signingAccount = accounts.signingAccount
+        let signingAccount = accounts.signingTeam(chosen: team)
+            .flatMap { accounts.account(of: $0) }
 
         Task {
             defer { continuation.finish() }
@@ -216,7 +220,7 @@ final class SigningSession {
                 let result = try await backend.installPackage(
                     package: package,
                     options: options,
-                    account: try accounts.signingContext(),
+                    account: try accounts.signingContext(chosen: team),
                     device: device,
                     progress: progress,
                     cancellation: cancellation

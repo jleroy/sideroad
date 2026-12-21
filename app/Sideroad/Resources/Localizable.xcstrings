@@ -532,6 +532,26 @@
         }
       }
     },
+    "Choose a Team" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une équipe"
+          }
+        }
+      }
+    },
+    "Choose a team to sign the app" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une équipe pour signer l’app"
+          }
+        }
+      }
+    },
     "Choose File…" : {
       "localizations" : {
         "fr" : {
@@ -658,6 +678,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Données"
+          }
+        }
+      }
+    },
+    "Default Team" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Équipe par défaut"
           }
         }
       }
@@ -1012,6 +1042,16 @@
         }
       }
     },
+    "General" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Général"
+          }
+        }
+      }
+    },
     "Hide" : {
       "localizations" : {
         "fr" : {
@@ -1118,16 +1158,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Installation de l’app…"
-          }
-        }
-      }
-    },
-    "Interface" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interface"
           }
         }
       }
@@ -1987,6 +2017,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Équipe"
+          }
+        }
+      }
+    },
+    "Team preselected to sign apps." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Équipe présélectionnée pour signer les apps."
           }
         }
       }

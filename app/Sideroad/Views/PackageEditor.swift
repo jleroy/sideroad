@@ -63,14 +63,14 @@ struct PackageEditor: View {
                 Button("OK") {}
                     .keyboardShortcut(.defaultAction)
                 Button("Show App IDs…") {
-                    accounts.showSigningTeamList(.appIDs)
+                    accounts.showSigningTeamList(.appIDs, chosen: session.team)
                     openSettings()
                 }
             } else if error.showsCertificates {
                 Button("OK") {}
                     .keyboardShortcut(.defaultAction)
                 Button("Show Certificates…") {
-                    accounts.showSigningTeamList(.certificates)
+                    accounts.showSigningTeamList(.certificates, chosen: session.team)
                     openSettings()
                 }
             } else {
@@ -131,7 +131,7 @@ private struct StatusBar: View {
                     )
                 }
                 // Unmodified, the app would be the same as the opened file.
-                .disabled(session.options.mode == .unmodified)
+                .disabled(session.options.mode == .unmodified || needsTeam)
                 .help(exportHelp)
                 Button("Install") {
                     if let device = model.selectedDevice {
@@ -139,7 +139,7 @@ private struct StatusBar: View {
                     }
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(model.selectedDevice == nil || isAdHocOnMac)
+                .disabled(model.selectedDevice == nil || isAdHocOnMac || needsTeam)
                 .help(installHelp)
             }
         }
@@ -201,7 +201,16 @@ private extension StatusBar {
         session.options.mode == .adHoc && model.selectedDevice?.kind == .mac
     }
 
+    /// Signing with an Apple Account needs a team, chosen among several.
+    var needsTeam: Bool {
+        session.options.mode == .appleAccount
+            && accounts.needsTeamChoice(chosen: session.team)
+    }
+
     var installHelp: String {
+        if needsTeam {
+            return String(localized: "Choose a team to sign the app")
+        }
         if isAdHocOnMac {
             return String(localized: "Macs only open apps signed with an Apple Account.")
         }
@@ -216,6 +225,9 @@ private extension StatusBar {
     var exportHelp: LocalizedStringKey {
         if session.options.mode == .unmodified {
             return "Choose a signing method to export the app"
+        }
+        if needsTeam {
+            return "Choose a team to sign the app"
         }
         return "Sign the app and save it as an .ipa file"
     }
@@ -479,6 +491,8 @@ private struct TeamPicker: View {
         Picker(selection: selection) {
             if accounts.accounts.isEmpty {
                 Text(String(localized: "None (Team)", defaultValue: "None", comment: "No team to sign with.")).tag(Choice?.none)
+            } else if accounts.needsTeamChoice(chosen: session.team) {
+                Text("Choose a Team").tag(Choice?.none)
             }
             ForEach(accounts.accounts) { account in
                 Section(account.name) {
@@ -496,21 +510,26 @@ private struct TeamPicker: View {
                 Text("Add an Apple Account to sign apps.")
             }
         }
+        .onChange(of: accounts.teamChosenAtSignIn) {
+            if let team = accounts.teamChosenAtSignIn {
+                session.team = team
+                accounts.teamChosenAtSignIn = nil
+            }
+        }
     }
 
     private var selection: Binding<Choice?> {
         Binding {
-            guard let account = accounts.signingAccount,
-                  let id = accounts.teamID(of: account)
-            else { return nil }
-            return .team(accountID: account.id, id: id)
+            accounts.signingTeam(chosen: session.team).map {
+                .team(accountID: $0.accountID, id: $0.teamID)
+            }
         } set: { choice in
             switch choice {
             case .team(let accountID, let id):
-                guard let account = accounts.accounts.first(where: { $0.id == accountID }) else { return }
-                accounts.selectTeam(id, of: account)
+                session.team = TeamChoice(accountID: accountID, teamID: id)
             case .addAccount:
                 openSettings()
+                accounts.signInChoosesTeam = true
                 accounts.isSigningIn = true
             case nil:
                 break

@@ -1,14 +1,17 @@
 import AppKit
 import SwiftUI
 
-/// Settings window: Apple Accounts, and advanced settings.
+/// Settings window: general settings, Apple Accounts, and advanced settings.
 struct SettingsView: View {
     @Environment(AccountsModel.self) private var accounts
-    @State private var tab = SettingsTab.accounts
+    @State private var tab = SettingsTab.general
 
     var body: some View {
         @Bindable var accounts = accounts
         TabView(selection: $tab) {
+            Tab("General", systemImage: "gearshape", value: .general) {
+                GeneralSettings(model: accounts)
+            }
             Tab("Accounts", systemImage: "person.crop.circle", value: .accounts) {
                 AccountsSettings(model: accounts)
             }
@@ -25,7 +28,10 @@ struct SettingsView: View {
         .onChange(of: accounts.presentedTeamList?.id, initial: true) {
             if accounts.presentedTeamList != nil { tab = .accounts }
         }
-        .sheet(isPresented: $accounts.isSigningIn, onDismiss: { accounts.signInEmail = "" }) {
+        .sheet(isPresented: $accounts.isSigningIn, onDismiss: {
+            accounts.signInEmail = ""
+            accounts.signInChoosesTeam = false
+        }) {
             SignInSheet(accounts: accounts)
         }
         .alert(
@@ -51,7 +57,70 @@ struct SettingsView: View {
 }
 
 private enum SettingsTab: Hashable {
-    case accounts, advanced
+    case general, accounts, advanced
+}
+
+// MARK: - General
+
+private struct GeneralSettings: View {
+    let model: AccountsModel
+    @State private var language = AppLanguage.selected
+
+    var body: some View {
+        Form {
+            Section {
+                Picker(selection: defaultTeam) {
+                    Text(String(localized: "None (Team)", defaultValue: "None", comment: "No team to sign with."))
+                        .tag(TeamChoice?.none)
+                    ForEach(model.accounts) { account in
+                        Section(account.name) {
+                            ForEach(account.teams, id: \.id) { team in
+                                Text("\(team.name) (\(team.id))")
+                                    .tag(TeamChoice?.some(TeamChoice(accountID: account.id, teamID: team.id)))
+                            }
+                        }
+                    }
+                } label: {
+                    Text("Default Team")
+                    Text("Team preselected to sign apps.")
+                }
+
+                Picker("Language", selection: $language) {
+                    Text("System Language").tag(String?.none)
+                    Divider()
+                    ForEach(AppLanguage.supported, id: \.self) { code in
+                        Text(verbatim: AppLanguage.displayName(of: code)).tag(Optional(code))
+                    }
+                }
+                .onChange(of: language) {
+                    AppLanguage.selected = language
+                }
+
+                if language != AppLanguage.selectedAtLaunch {
+                    LabeledContent {
+                        Button("Restart Now") {
+                            AppLanguage.relaunch()
+                        }
+                    } label: {
+                        Text("Restart Sideroad to use the new language.")
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        // Only as tall as its content: the window fits each tab.
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var defaultTeam: Binding<TeamChoice?> {
+        Binding {
+            model.defaultTeam
+        } set: {
+            model.setDefaultTeam($0)
+        }
+    }
 }
 
 // MARK: - Accounts
@@ -225,7 +294,7 @@ private struct AccountDetail: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .onChange(of: account.id, initial: true) {
-            selectedTeamID = model.teamID(of: account)
+            selectedTeamID = account.teams.first?.id
         }
         .sheet(item: $model.presentedTeamList) { list in
             switch list.kind {
@@ -283,36 +352,10 @@ private struct AdvancedSettings: View {
     @State private var server = ""
     @State private var isResetPresented = false
     @State private var isRemovePairingPresented = false
-    @State private var language = AppLanguage.selected
     @FocusState private var isServerFocused: Bool
 
     var body: some View {
         Form {
-            Section {
-                Picker("Language", selection: $language) {
-                    Text("System Language").tag(String?.none)
-                    Divider()
-                    ForEach(AppLanguage.supported, id: \.self) { code in
-                        Text(verbatim: AppLanguage.displayName(of: code)).tag(Optional(code))
-                    }
-                }
-                .onChange(of: language) {
-                    AppLanguage.selected = language
-                }
-
-                if language != AppLanguage.selectedAtLaunch {
-                    LabeledContent {
-                        Button("Restart Now") {
-                            AppLanguage.relaunch()
-                        }
-                    } label: {
-                        Text("Restart Sideroad to use the new language.")
-                    }
-                }
-            } header: {
-                Text("Interface")
-            }
-
             Section {
                 TextField(text: $server, prompt: Text(verbatim: defaultAnisetteServer())) {
                     Text("Server")
@@ -358,6 +401,9 @@ private struct AdvancedSettings: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        // Only as tall as its content: the window fits each tab.
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
         .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
         .onAppear { server = model.anisetteServer() }
