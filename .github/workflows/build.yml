@@ -4,7 +4,6 @@ on:
   workflow_dispatch:
 
 env:
-  BINARY_NAME_CLI: sideroad
   BUNDLE_NAME: Sideroad
 
 jobs:
@@ -35,15 +34,12 @@ jobs:
           mkdir -p dist/dmg
           mv dist/${{ env.BUNDLE_NAME }}.app dist/dmg/
           codesign --deep --force --sign - dist/dmg/${{ env.BUNDLE_NAME }}.app
-          codesign --force --sign - --identifier fr.harrycow.sideroad dist/${{ env.BINARY_NAME_CLI }}
           codesign --verify --deep --strict dist/dmg/${{ env.BUNDLE_NAME }}.app
-          codesign --verify --strict dist/${{ env.BINARY_NAME_CLI }}
 
       - name: Create DMG
         run: |
           create-dmg \
             --volname ${{ env.BUNDLE_NAME }} \
-            --background "package/macos/background.png" \
             --window-pos 200 120 \
             --window-size 510 350 \
             --icon-size 100 \
@@ -57,11 +53,4 @@ jobs:
         with:
           name: ${{ env.BUNDLE_NAME }}.dmg
           path: dist/${{ env.BUNDLE_NAME }}.dmg
-          if-no-files-found: error
-
-      - name: Upload CLI
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: ${{ env.BINARY_NAME_CLI }}
-          path: dist/${{ env.BINARY_NAME_CLI }}
           if-no-files-found: error

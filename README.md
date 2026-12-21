@@ -29,7 +29,8 @@ binary).
   - [Ksign](https://github.com/Nyasami/Ksign)
   - [StikDebug](https://github.com/StephenDev0/StikDebug)
   - [ByeTunes](https://github.com/EduAlexxis/ByeTunes) (iOS 26.4+)
-- A `sideroad` command line interface (CLI).
+- A `sideroad` command line interface (CLI), which can be installed from
+  Settings > Advanced.
 
 
 ## Requirements
@@ -49,9 +50,8 @@ make PROFILE=release
 make install
 ```
 
-`Sideroad.app` will be installed to `/Applications` and the `sideroad` CLI to
-`/usr/local/bin` (you can change this behavior by setting the `APPDIR` and
-`PREFIX` environment variables).
+`Sideroad.app` will be installed to `/Applications` (you can change this by
+setting the `APPDIR` environment variable).
 
 
 ## License

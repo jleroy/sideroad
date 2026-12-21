@@ -1,45 +1,19 @@
-use std::collections::HashMap;
-use std::sync::{Arc, LazyLock, Mutex};
+//! The devices connected to this Mac, for the sidebar of the app and the
+//! command line.
 
-use futures::StreamExt;
-use idevice::IdeviceService;
-use idevice::lockdown::LockdownClient;
-use idevice::usbmuxd::{
-    Connection, UsbmuxdAddr, UsbmuxdConnection, UsbmuxdDevice, UsbmuxdListenEvent,
-};
-use sideroad_utils::Device;
+use std::collections::HashSet;
+use std::sync::Arc;
+use std::time::Duration;
+
+use futures::channel::mpsc;
+use futures::{StreamExt, future};
+use sideroad_device::{Device, Event, Udid, Usbmuxd, mac};
 
 use crate::error::{Result, SideroadError};
 use crate::runtime;
 
-/// Identifier of this Mac in the device list (usbmuxd never uses it).
-pub const THIS_MAC_ID: u32 = u32::MAX;
-
-/// Devices currently connected, by identifier.
-static DEVICES: LazyLock<Mutex<HashMap<u32, Device>>> = LazyLock::new(Default::default);
-
-/// iOS versions of the connected devices, by identifier.
-static OS_VERSIONS: LazyLock<Mutex<HashMap<u32, String>>> = LazyLock::new(Default::default);
-
-/// Returns the iOS version of the connected device as (major, minor), if
-/// known.
-pub(crate) fn os_version(id: u32) -> Option<(u32, u32)> {
-    let versions = OS_VERSIONS.lock().unwrap();
-    let mut parts = versions.get(&id)?.split('.').map(|p| p.parse::<u32>().ok());
-    let major = parts.next()??;
-    let minor = parts.next().flatten().unwrap_or(0);
-    Some((major, minor))
-}
-
-/// Returns the connected device with this identifier.
-pub(crate) fn device(id: u32) -> Result<Device> {
-    DEVICES
-        .lock()
-        .unwrap()
-        .get(&id)
-        .cloned()
-        .ok_or(SideroadError::DeviceNotFound)
-}
+/// Connection identifier of this Mac, which usbmuxd never uses.
+const THIS_MAC: u32 = u32::MAX;
 
 /// What kind of device it is, to pick a matching icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -55,18 +29,6 @@ pub enum DeviceKind {
 }
 
 impl DeviceKind {
-    fn from_device_class(class: &str) -> Self {
-        match class {
-            "iPhone" => Self::IPhone,
-            "iPad" => Self::IPad,
-            "iPod" => Self::IPod,
-            "AppleTV" => Self::AppleTv,
-            "Watch" => Self::AppleWatch,
-            "RealityDevice" => Self::VisionPro,
-            _ => Self::Unknown,
-        }
-    }
-
     /// Kind of a device registered on the Apple Developer website, whose
     /// class is such as "iphone" or "ipad".
     pub(crate) fn from_registered_class(class: &str) -> Self {
@@ -77,17 +39,26 @@ impl DeviceKind {
             "tvos" | "appletv" | "apple_tv" => Self::AppleTv,
             "watch" | "apple_watch" => Self::AppleWatch,
             "mac" => Self::Mac,
-            "visionpro" | "realitydevice" | "apple_vision_pro" => Self::VisionPro,
+            "visionpro" | "realitydevice" | "apple_vision_pro" => {
+                Self::VisionPro
+            }
             _ => Self::Unknown,
         }
     }
+}
 
-    /// Guesses the kind from a product type such as "iPhone13,2", for devices
-    /// that don't report their class.
-    fn from_product_type(product_type: &str) -> Self {
-        Self::from_device_class(
-            product_type.trim_end_matches(|c: char| c.is_ascii_digit() || c == ','),
-        )
+impl From<sideroad_device::DeviceKind> for DeviceKind {
+    fn from(kind: sideroad_device::DeviceKind) -> Self {
+        use sideroad_device::DeviceKind as Kind;
+        match kind {
+            Kind::IPhone => Self::IPhone,
+            Kind::IPad => Self::IPad,
+            Kind::IPod => Self::IPod,
+            Kind::AppleTv => Self::AppleTv,
+            Kind::AppleWatch => Self::AppleWatch,
+            Kind::VisionPro => Self::VisionPro,
+            Kind::Unknown => Self::Unknown,
+        }
     }
 }
 
@@ -100,10 +71,13 @@ pub enum ConnectionKind {
     Network,
 }
 
+/// One connection to a device: a device connected with a cable and over
+/// Wi-Fi has two.
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct DeviceInfo {
-    /// Identifier to pass to the other functions; changes on each connection.
-    pub id: u32,
+    /// Identifier of the connection, which changes each time the device
+    /// connects.
+    pub connection_id: u32,
     pub udid: String,
     pub name: String,
     pub kind: DeviceKind,
@@ -120,7 +94,7 @@ pub struct DeviceInfo {
 #[uniffi::export(with_foreign)]
 pub trait DeviceObserver: Send + Sync {
     fn device_connected(&self, device: DeviceInfo);
-    fn device_disconnected(&self, id: u32);
+    fn device_disconnected(&self, connection_id: u32);
 }
 
 /// Starts watching devices. Call it once: `observer` first receives this Mac
@@ -129,145 +103,154 @@ pub trait DeviceObserver: Send + Sync {
 /// `mac_name` is the computer name of this Mac, under which it is registered
 /// with Apple.
 #[uniffi::export]
-pub fn start_device_monitor(observer: Arc<dyn DeviceObserver>, mac_name: String) {
-    if let Some(udid) = sideroad_gestalt::get_udid() {
-        let device = Device {
-            name: if mac_name.is_empty() {
-                "Mac".into()
-            } else {
-                mac_name
-            },
-            udid,
-            device_id: THIS_MAC_ID,
-            usbmuxd_device: None,
-            is_mac: true,
-        };
-        observer.device_connected(DeviceInfo {
-            id: THIS_MAC_ID,
-            udid: device.udid.clone(),
-            name: device.name.clone(),
-            kind: DeviceKind::Mac,
-            connection: ConnectionKind::Local,
-            model_identifier: String::new(),
-            os_version: String::new(),
-        });
-        DEVICES.lock().unwrap().insert(THIS_MAC_ID, device);
+pub fn start_device_monitor(
+    observer: Arc<dyn DeviceObserver>,
+    mac_name: String,
+) {
+    if let Some(mac) = this_mac(mac_name) {
+        observer.device_connected(mac);
     }
 
-    // The usbmuxd event stream is not `Send`: watch it on its own thread.
+    // Watching usbmuxd isn't `Send`: it runs on its own thread.
     std::thread::Builder::new()
         .name("sideroad-devices".into())
-        .spawn(move || runtime::block_on_current_thread(watch_devices(observer)))
+        .spawn(move || runtime::block_on_current_thread(watch(observer)))
         .expect("failed to start the device monitor");
 }
 
-async fn watch_devices(observer: Arc<dyn DeviceObserver>) {
-    let mut muxer = match UsbmuxdConnection::default().await {
-        Ok(muxer) => muxer,
-        Err(e) => {
-            log::error!("Cannot reach usbmuxd: {e}");
-            return;
+/// This Mac and the devices connected to it, each through its fastest
+/// connection, at this moment.
+#[uniffi::export]
+pub async fn connected_devices(mac_name: String) -> Result<Vec<DeviceInfo>> {
+    runtime::spawn_blocking(move || async move {
+        let mut connections = Usbmuxd::system()
+            .connections()
+            .await
+            .map_err(SideroadError::failed)?;
+        connections.sort_by_key(|device| device.connection);
+        let mut devices: Vec<_> = this_mac(mac_name).into_iter().collect();
+        let mut listed = HashSet::new();
+        for device in connections {
+            if listed.insert(device.udid.clone()) {
+                devices.push(info(&device).await);
+            }
         }
-    };
+        Ok(devices)
+    })
+    .await
+}
 
-    for usbmuxd_device in muxer.get_devices().await.unwrap_or_default() {
-        add_device(usbmuxd_device, observer.as_ref()).await;
+fn this_mac(name: String) -> Option<DeviceInfo> {
+    let udid = mac::udid()?;
+    Some(DeviceInfo {
+        connection_id: THIS_MAC,
+        udid: udid.0,
+        name: if name.is_empty() { "Mac".into() } else { name },
+        kind: DeviceKind::Mac,
+        connection: ConnectionKind::Local,
+        model_identifier: String::new(),
+        os_version: String::new(),
+    })
+}
+
+/// Reports the connections to `observer`, and starts again when usbmuxd
+/// stops answering, such as when it restarts.
+async fn watch(observer: Arc<dyn DeviceObserver>) {
+    let usbmuxd = Usbmuxd::system();
+    let mut reported = HashSet::new();
+    loop {
+        let (sender, mut receiver) = mpsc::unbounded();
+        let watching = usbmuxd.watch(|event| {
+            sender.unbounded_send(event).ok();
+        });
+        // Reading the details of a device takes a moment: the events wait
+        // in the channel meanwhile.
+        let reporting = async {
+            while let Some(event) = receiver.next().await {
+                report(event, observer.as_ref(), &mut reported).await;
+            }
+        };
+        let watching = Box::pin(watching);
+        let error = match future::select(watching, Box::pin(reporting)).await {
+            future::Either::Left((error, _)) => error,
+            future::Either::Right(((), _)) => continue,
+        };
+        log::warn!("Stopped watching devices: {error}");
+        // The connections will be reported again.
+        for connection_id in reported.drain() {
+            observer.device_disconnected(connection_id);
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
     }
+}
 
-    let mut events = match muxer.listen().await {
-        Ok(events) => events,
-        Err(e) => {
-            log::error!("Cannot listen to usbmuxd events: {e}");
-            return;
+async fn report(
+    event: Event,
+    observer: &dyn DeviceObserver,
+    reported: &mut HashSet<u32>,
+) {
+    match event {
+        Event::Connected(device) => {
+            reported.insert(device.connection_id);
+            observer.device_connected(info(&device).await);
         }
-    };
-
-    while let Some(event) = events.next().await {
-        match event {
-            Ok(UsbmuxdListenEvent::Connected(usbmuxd_device)) => {
-                add_device(usbmuxd_device, observer.as_ref()).await;
-            }
-            Ok(UsbmuxdListenEvent::Disconnected(id)) => {
-                DEVICES.lock().unwrap().remove(&id);
-                OS_VERSIONS.lock().unwrap().remove(&id);
-                observer.device_disconnected(id);
-            }
-            Err(e) => log::warn!("usbmuxd event error: {e}"),
+        Event::Disconnected(connection_id) => {
+            reported.remove(&connection_id);
+            observer.device_disconnected(connection_id);
         }
     }
 }
 
-async fn add_device(usbmuxd_device: UsbmuxdDevice, observer: &dyn DeviceObserver) {
-    let connection = match usbmuxd_device.connection_type {
-        Connection::Usb => ConnectionKind::Usb,
-        _ => ConnectionKind::Network,
-    };
+/// How long a device has to give its details: the other devices wait
+/// meanwhile, and one over Wi-Fi may not answer.
+const INFO_TIMEOUT: Duration = Duration::from_secs(5);
 
-    let (name, kind, model_identifier, os_version) = match device_values(&usbmuxd_device).await {
-        Ok(values) => values,
-        Err(e) => {
-            log::warn!("Cannot read the details of {}: {e}", usbmuxd_device.udid);
-            (
-                String::new(),
-                DeviceKind::Unknown,
-                String::new(),
-                String::new(),
-            )
+async fn info(device: &Device) -> DeviceInfo {
+    let info = match tokio::time::timeout(INFO_TIMEOUT, device.info()).await {
+        Ok(Ok(info)) => Ok(info),
+        Ok(Err(error)) => Err(error.to_string()),
+        Err(_) => Err("no answer".to_owned()),
+    };
+    let info = info.unwrap_or_else(|error| {
+        log::warn!("Cannot read the details of {}: {error}", device.udid);
+        sideroad_device::DeviceInfo {
+            name: String::new(),
+            kind: sideroad_device::DeviceKind::Unknown,
+            model_identifier: String::new(),
+            os_version: None,
         }
-    };
-
-    let device = Device {
-        name: name.clone(),
-        udid: usbmuxd_device.udid.clone(),
-        device_id: usbmuxd_device.device_id,
-        usbmuxd_device: Some(usbmuxd_device),
-        is_mac: false,
-    };
-    let info = DeviceInfo {
-        id: device.device_id,
-        udid: device.udid.clone(),
-        name,
-        kind,
-        connection,
-        model_identifier,
-        os_version,
-    };
-
-    OS_VERSIONS
-        .lock()
-        .unwrap()
-        .insert(device.device_id, info.os_version.clone());
-    DEVICES.lock().unwrap().insert(device.device_id, device);
-    observer.device_connected(info);
+    });
+    DeviceInfo {
+        connection_id: device.connection_id,
+        udid: device.udid.0.clone(),
+        name: info.name,
+        kind: info.kind.into(),
+        connection: match device.connection {
+            sideroad_device::Connection::Usb => ConnectionKind::Usb,
+            sideroad_device::Connection::Network => ConnectionKind::Network,
+        },
+        model_identifier: info.model_identifier,
+        os_version: info
+            .os_version
+            .map(|version| version.to_string())
+            .unwrap_or_default(),
+    }
 }
 
-/// Reads the name, kind, model identifier and iOS version of a device.
-async fn device_values(
-    usbmuxd_device: &UsbmuxdDevice,
-) -> Result<(String, DeviceKind, String, String), idevice::IdeviceError> {
-    let provider = usbmuxd_device.to_provider(UsbmuxdAddr::default(), "sideroad_info");
-    let mut lockdown = LockdownClient::connect(&provider).await?;
-    let values = lockdown.get_value(None, None).await?;
+/// The connected device with this UDID, through its fastest connection.
+pub(crate) async fn device(udid: &str) -> Result<Device> {
+    Usbmuxd::system()
+        .device(&Udid(udid.to_owned()))
+        .await
+        .map_err(|error| match error {
+            sideroad_device::devices::Error::NotConnected => {
+                SideroadError::DeviceNotFound
+            }
+            error => SideroadError::failed(error),
+        })
+}
 
-    let string = |key: &str| {
-        values
-            .as_dictionary()
-            .and_then(|d| d.get(key))
-            .and_then(|v| v.as_string())
-            .unwrap_or_default()
-            .to_string()
-    };
-
-    let product_type = string("ProductType");
-    let kind = match DeviceKind::from_device_class(&string("DeviceClass")) {
-        DeviceKind::Unknown => DeviceKind::from_product_type(&product_type),
-        kind => kind,
-    };
-
-    Ok((
-        string("DeviceName"),
-        kind,
-        product_type,
-        string("ProductVersion"),
-    ))
+/// Whether the UDID is the one of this Mac.
+pub(crate) fn is_this_mac(udid: &str) -> bool {
+    mac::udid().is_some_and(|mac| mac.0.eq_ignore_ascii_case(udid))
 }
