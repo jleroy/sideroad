@@ -4,312 +4,6 @@
     "" : {
       "shouldTranslate" : false
     },
-    "1 certificate." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 certificat."
-          }
-        }
-      }
-    },
-    "Add the entitlements of an entitlements file (.entitlements) to those of the app. Signing fails if your team doesn’t allow one of these entitlements." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter aux droits de l’app ceux d’un fichier de droits (« .entitlements »). La signature échoue si votre équipe n’autorise pas l’un de ces droits."
-          }
-        }
-      }
-    },
-    "Certificates" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Certificats"
-          }
-        }
-      }
-    },
-    "Certificates of “%@”" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Certificats de « %@ »"
-          }
-        }
-      }
-    },
-    "Certificates used to sign apps with this team." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Certificats utilisés pour signer les apps avec cette équipe."
-          }
-        }
-      }
-    },
-    "Choose a signing method to export the app" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez une méthode de signature pour exporter l’app"
-          }
-        }
-      }
-    },
-    "Development certificates used to sign apps with this team. Apple limits their number: when the limit is reached, revoke one that is no longer used. Sideroad creates a new certificate for this Mac when needed." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Certificats de développement utilisés pour signer les apps avec cette équipe. Apple limite leur nombre : lorsque la limite est atteinte, il suffit d’en révoquer un qui n’est plus utilisé. Sideroad crée un nouveau certificat pour ce Mac si nécessaire."
-          }
-        }
-      }
-    },
-    "Every account will have to sign in again. Apple will then see this Mac as a new device and may ask for a two-factor code again." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tous les comptes devront se reconnecter. Apple considérera alors ce Mac comme un nouvel appareil et pourra redemander un code de validation."
-          }
-        }
-      }
-    },
-    "Export certificate as a .p12 file without password, for use with third-party apps" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exporter le certificat dans un fichier « .p12 » sans mot de passe, pour l’utiliser avec des apps tierces"
-          }
-        }
-      }
-    },
-    "%lld certificates." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld certificats."
-          }
-        }
-      }
-    },
-    "Install the app on “%@” without signing it" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installer l’app sur « %@ » sans la signer"
-          }
-        }
-      }
-    },
-    "Loading Failed" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échec du chargement"
-          }
-        }
-      }
-    },
-    "Macs only open apps signed with an Apple Account." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les Mac n’ouvrent que les apps signées avec un compte Apple."
-          }
-        }
-      }
-    },
-    "No Certificates" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun certificat"
-          }
-        }
-      }
-    },
-    "Refresh Certificates" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualiser les certificats"
-          }
-        }
-      }
-    },
-    "Revoke" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Révoquer"
-          }
-        }
-      }
-    },
-    "Revoke a certificate that is no longer used, then try again." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Veuillez révoquer un certificat qui n’est plus utilisé puis réessayer."
-          }
-        }
-      }
-    },
-    "Revoke the certificate “%@”?" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Révoquer le certificat « %@ » ?"
-          }
-        }
-      }
-    },
-    "Revoke this certificate" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Révoquer ce certificat"
-          }
-        }
-      }
-    },
-    "Revoke…" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Révoquer…"
-          }
-        }
-      }
-    },
-    "Show Certificates…" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher les certificats…"
-          }
-        }
-      }
-    },
-    "Sign In Again…" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se reconnecter…"
-          }
-        }
-      }
-    },
-    "The apps signed with this certificate stop opening, and the app that created it can no longer sign with it." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les apps signées avec ce certificat ne s’ouvriront plus, et l’app qui l’a créé ne pourra plus signer avec."
-          }
-        }
-      }
-    },
-    "The apps signed with this certificate stop opening. Sideroad creates a new certificate the next time an app is installed or exported." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les apps signées avec ce certificat ne s’ouvriront plus. Sideroad créera un nouveau certificat à la prochaine installation ou au prochain export d’une app."
-          }
-        }
-      }
-    },
-    "The certificate could not be revoked." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le certificat n’a pas pu être révoqué."
-          }
-        }
-      }
-    },
-    "The certificates of “%@” could not be loaded." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les certificats de « %@ » n’ont pas pu être chargés."
-          }
-        }
-      }
-    },
-    "The team %@ has reached its limit of development certificates." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’équipe %@ a atteint sa limite de certificats de développement."
-          }
-        }
-      }
-    },
-    "The team “%@ (%@)” has reached its limit of development certificates." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The team “%1$@ (%2$@)” has reached its limit of development certificates."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’équipe « %1$@ (%2$@) » a atteint sa limite de certificats de développement."
-          }
-        }
-      }
-    },
-    "Your session for “%@” has expired. Please sign in again and try again." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La session de « %@ » a expiré. Veuillez vous reconnecter puis réessayer."
-          }
-        }
-      }
-    },
-    "Your session has expired. Please sign in again and try again." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre session a expiré. Veuillez vous reconnecter puis réessayer."
-          }
-        }
-      }
-    },
     "· This Mac" : {
       "localizations" : {
         "fr" : {
@@ -382,6 +76,16 @@
         }
       }
     },
+    "%lld certificates." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld certificats."
+          }
+        }
+      }
+    },
     "%lld devices registered." : {
       "localizations" : {
         "fr" : {
@@ -424,6 +128,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 identifiant d’app enregistré. Il expire le %@."
+          }
+        }
+      }
+    },
+    "1 certificate." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 certificat."
           }
         }
       }
@@ -528,6 +242,16 @@
         }
       }
     },
+    "Add the entitlements of an entitlements file (.entitlements) to those of the app. Signing fails if your team doesn’t allow one of these entitlements." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter aux droits de l’app ceux d’un fichier de droits (« .entitlements »). La signature échoue si votre équipe n’autorise pas l’un de ces droits."
+          }
+        }
+      }
+    },
     "Add…" : {
       "localizations" : {
         "fr" : {
@@ -608,12 +332,42 @@
         }
       }
     },
+    "Apple asks for a step that Sideroad doesn’t support (%@). Complete it at account.apple.com, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple demande une étape que Sideroad ne prend pas en charge (%@). Veuillez la terminer sur account.apple.com puis réessayer."
+          }
+        }
+      }
+    },
+    "Apple refused the Anisette data of this Mac. Reset the Anisette data in Settings > Advanced, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple a refusé les données Anisette de ce Mac. Veuillez réinitialiser les données Anisette dans Réglages > Avancé puis réessayer."
+          }
+        }
+      }
+    },
     "Apple requires Anisette data to identify the device that signs in. Sideroad gets it from an Anisette server, which receives a random identifier for this Mac and your IP address, but never your Apple Account information." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple exige des données Anisette pour identifier l’appareil qui se connecte. Sideroad les obtient auprès d’un serveur Anisette, qui reçoit un identifiant aléatoire pour ce Mac et votre adresse IP, mais jamais les informations de votre compte Apple."
+          }
+        }
+      }
+    },
+    "Apple’s servers are temporarily unavailable. Please try again later." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les serveurs d’Apple sont temporairement indisponibles. Veuillez réessayer plus tard."
           }
         }
       }
@@ -678,6 +432,36 @@
         }
       }
     },
+    "Certificates" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificats"
+          }
+        }
+      }
+    },
+    "Certificates of “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificats de « %@ »"
+          }
+        }
+      }
+    },
+    "Certificates used to sign apps with this team." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificats utilisés pour signer les apps avec cette équipe."
+          }
+        }
+      }
+    },
     "Change the name, identifier, version and icon of the app" : {
       "localizations" : {
         "fr" : {
@@ -704,6 +488,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisissez une liste de propriétés qui contient un dictionnaire de droits."
+          }
+        }
+      }
+    },
+    "Choose a signing method to export the app" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une méthode de signature pour exporter l’app"
           }
         }
       }
@@ -888,6 +682,16 @@
         }
       }
     },
+    "Development certificates used to sign apps with this team. Apple limits their number: when the limit is reached, revoke one that is no longer used. Sideroad creates a new certificate for this Mac when needed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificats de développement utilisés pour signer les apps avec cette équipe. Apple limite leur nombre : lorsque la limite est atteinte, il suffit d’en révoquer un qui n’est plus utilisé. Sideroad crée un nouveau certificat pour ce Mac si nécessaire."
+          }
+        }
+      }
+    },
     "Device" : {
       "localizations" : {
         "fr" : {
@@ -1048,12 +852,32 @@
         }
       }
     },
+    "Every account will have to sign in again. Apple will then see this Mac as a new device and may ask for a two-factor code again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les comptes devront se reconnecter. Apple considérera alors ce Mac comme un nouvel appareil et pourra redemander un code de validation."
+          }
+        }
+      }
+    },
     "Expires %@" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Expire le %@"
+          }
+        }
+      }
+    },
+    "Export certificate as a .p12 file without password, for use with third-party apps" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter le certificat dans un fichier « .p12 » sans mot de passe, pour l’utiliser avec des apps tierces"
           }
         }
       }
@@ -1218,6 +1042,16 @@
         }
       }
     },
+    "Install the app on “%@” without signing it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer l’app sur « %@ » sans la signer"
+          }
+        }
+      }
+    },
     "Install the pairing file of this device in its apps." : {
       "localizations" : {
         "fr" : {
@@ -1318,6 +1152,26 @@
         }
       }
     },
+    "Loading Failed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec du chargement"
+          }
+        }
+      }
+    },
+    "Macs only open apps signed with an Apple Account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les Mac n’ouvrent que les apps signées avec un compte Apple."
+          }
+        }
+      }
+    },
     "Method" : {
       "localizations" : {
         "fr" : {
@@ -1374,6 +1228,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun identifiant d’app"
+          }
+        }
+      }
+    },
+    "No Certificates" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun certificat"
           }
         }
       }
@@ -1604,6 +1468,16 @@
         }
       }
     },
+    "Refresh Certificates" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser les certificats"
+          }
+        }
+      }
+    },
     "Refresh Devices" : {
       "localizations" : {
         "fr" : {
@@ -1744,6 +1618,56 @@
         }
       }
     },
+    "Revoke" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Révoquer"
+          }
+        }
+      }
+    },
+    "Revoke a certificate that is no longer used, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veuillez révoquer un certificat qui n’est plus utilisé puis réessayer."
+          }
+        }
+      }
+    },
+    "Revoke the certificate “%@”?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Révoquer le certificat « %@ » ?"
+          }
+        }
+      }
+    },
+    "Revoke this certificate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Révoquer ce certificat"
+          }
+        }
+      }
+    },
+    "Revoke…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Révoquer…"
+          }
+        }
+      }
+    },
     "Send Code by SMS" : {
       "localizations" : {
         "fr" : {
@@ -1780,6 +1704,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher les identifiants d’app…"
+          }
+        }
+      }
+    },
+    "Show Certificates…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les certificats…"
           }
         }
       }
@@ -1853,6 +1787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se connecter"
+          }
+        }
+      }
+    },
+    "Sign In Again…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se reconnecter…"
           }
         }
       }
@@ -2087,6 +2031,66 @@
         }
       }
     },
+    "The apps signed with this certificate stop opening, and the app that created it can no longer sign with it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les apps signées avec ce certificat ne s’ouvriront plus, et l’app qui l’a créé ne pourra plus signer avec."
+          }
+        }
+      }
+    },
+    "The apps signed with this certificate stop opening. Sideroad creates a new certificate the next time an app is installed or exported." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les apps signées avec ce certificat ne s’ouvriront plus. Sideroad créera un nouveau certificat à la prochaine installation ou au prochain export d’une app."
+          }
+        }
+      }
+    },
+    "The certificate could not be revoked." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat n’a pas pu être révoqué."
+          }
+        }
+      }
+    },
+    "The certificates of “%@” could not be loaded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les certificats de « %@ » n’ont pas pu être chargés."
+          }
+        }
+      }
+    },
+    "The code is incorrect. Enter the code sent by SMS to your phone number." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le code est incorrect. Saisissez le code envoyé par SMS à votre numéro de téléphone."
+          }
+        }
+      }
+    },
+    "The code is incorrect. Enter the code shown on your other Apple devices." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le code est incorrect. Saisissez le code affiché sur vos autres appareils Apple."
+          }
+        }
+      }
+    },
     "The device is no longer connected." : {
       "localizations" : {
         "fr" : {
@@ -2167,6 +2171,32 @@
         }
       }
     },
+    "The password is incorrect." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mot de passe est incorrect."
+          }
+        }
+      }
+    },
+    "The team “%@ (%@)” has reached its limit of development certificates." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The team “%1$@ (%2$@)” has reached its limit of development certificates."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’équipe « %1$@ (%2$@) » a atteint sa limite de certificats de développement."
+          }
+        }
+      }
+    },
     "The team “%@ (%@)” has registered the maximum of 10 App IDs in the last 7 days." : {
       "localizations" : {
         "en" : {
@@ -2179,6 +2209,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’équipe « %1$@ (%2$@) » a enregistré le maximum de 10 identifiants d’app au cours des 7 derniers jours."
+          }
+        }
+      }
+    },
+    "The team %@ has reached its limit of development certificates." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’équipe %@ a atteint sa limite de certificats de développement."
           }
         }
       }
@@ -2255,6 +2295,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce compte Apple n’a aucune équipe."
+          }
+        }
+      }
+    },
+    "This Apple Account is locked for security reasons. Unlock it at iforgot.apple.com, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte Apple est verrouillé pour des raisons de sécurité. Veuillez le déverrouiller sur iforgot.apple.com puis réessayer."
           }
         }
       }
@@ -2429,6 +2479,36 @@
         }
       }
     },
+    "Your Apple Account or password is incorrect." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre compte Apple ou votre mot de passe est incorrect."
+          }
+        }
+      }
+    },
+    "Your session for “%@” has expired. Please sign in again and try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La session de « %@ » a expiré. Veuillez vous reconnecter puis réessayer."
+          }
+        }
+      }
+    },
+    "Your session has expired. Please sign in again and try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre session a expiré. Veuillez vous reconnecter puis réessayer."
+          }
+        }
+      }
+    },
     "Your team doesn’t allow the entitlement %@." : {
       "localizations" : {
         "fr" : {
@@ -2465,86 +2545,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Votre équipe a enregistré le maximum de 10 identifiants d’app au cours des 7 derniers jours."
-          }
-        }
-      }
-    },
-    "Apple asks for a step that Sideroad doesn’t support (%@). Complete it at account.apple.com, then try again." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple demande une étape que Sideroad ne prend pas en charge (%@). Veuillez la terminer sur account.apple.com puis réessayer."
-          }
-        }
-      }
-    },
-    "Apple refused the Anisette data of this Mac. Reset the Anisette data in Settings > Advanced, then try again." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple a refusé les données Anisette de ce Mac. Veuillez réinitialiser les données Anisette dans Réglages > Avancé puis réessayer."
-          }
-        }
-      }
-    },
-    "Apple’s servers are temporarily unavailable. Please try again later." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les serveurs d’Apple sont temporairement indisponibles. Veuillez réessayer plus tard."
-          }
-        }
-      }
-    },
-    "The code is incorrect. Enter the code sent by SMS to your phone number." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le code est incorrect. Saisissez le code envoyé par SMS à votre numéro de téléphone."
-          }
-        }
-      }
-    },
-    "The code is incorrect. Enter the code shown on your other Apple devices." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le code est incorrect. Saisissez le code affiché sur vos autres appareils Apple."
-          }
-        }
-      }
-    },
-    "This Apple Account is locked for security reasons. Unlock it at iforgot.apple.com, then try again." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce compte Apple est verrouillé pour des raisons de sécurité. Veuillez le déverrouiller sur iforgot.apple.com puis réessayer."
-          }
-        }
-      }
-    },
-    "Your Apple Account or password is incorrect." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre compte Apple ou votre mot de passe est incorrect."
-          }
-        }
-      }
-    },
-    "The password is incorrect." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le mot de passe est incorrect."
           }
         }
       }
