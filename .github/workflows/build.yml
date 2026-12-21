@@ -7,7 +7,8 @@ env:
   BUNDLE_NAME: Sideroad
 
 jobs:
-  build-macos:
+  build:
+    name: Build
     runs-on: xcode-27 # Apple Silicon (arm64)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -18,14 +19,15 @@ jobs:
         run: |
           brew install create-dmg
 
-      - name: Build binaries and bundle
+      - name: Build the app
         env:
           # Faster CI builds: skip the debug info and incremental compilation of
           # the release profile in Cargo.toml (fat LTO is kept for binary size)
           CARGO_PROFILE_RELEASE_DEBUG: "false"
           CARGO_PROFILE_RELEASE_INCREMENTAL: "false"
+        # Show every build command, including the Rust compilation
         run: |
-          make PROFILE=release
+          make PROFILE=release XCODEBUILD_FLAGS=
 
       # Ad-hoc signature (no paid Apple Developer account): required for
       # binaries to run on Apple Silicon, but not trusted by Gatekeeper.

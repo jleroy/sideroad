@@ -17,6 +17,8 @@ FFI_BINDINGS := target/uniffi/swift
 XCODE_PROJECT := app/$(APP_NAME).xcodeproj
 XCODE_CONFIGURATION := $(if $(filter release,$(PROFILE)),Release,Debug)
 XCODE_BUILD_DIR := build/xcode
+# Only warnings and errors: empty it to see every build command, as in CI
+XCODEBUILD_FLAGS ?= -quiet
 
 .DEFAULT_GOAL := build
 .PHONY: build swift-bindings clean install
@@ -25,7 +27,7 @@ XCODE_BUILD_DIR := build/xcode
 # targets would write their index in a folder named "-Xcc" in the project.
 build:
 	@mkdir -p dist
-	@xcodebuild -quiet -project $(XCODE_PROJECT) -target $(APP_NAME) \
+	@xcodebuild $(XCODEBUILD_FLAGS) -project $(XCODE_PROJECT) -target $(APP_NAME) \
 		-configuration $(XCODE_CONFIGURATION) SYMROOT="$(CURDIR)/$(XCODE_BUILD_DIR)" \
 		COMPILER_INDEX_STORE_ENABLE=NO \
 		MARKETING_VERSION=$(VERSION) CURRENT_PROJECT_VERSION=$(VERSION) build
