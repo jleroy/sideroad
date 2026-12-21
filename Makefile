@@ -21,10 +21,13 @@ XCODE_BUILD_DIR := build/xcode
 .DEFAULT_GOAL := build
 .PHONY: build swift-bindings clean install
 
+# Without a scheme, xcodebuild has no index store directory: the package
+# targets would write their index in a folder named "-Xcc" in the project.
 build:
 	@mkdir -p dist
 	@xcodebuild -quiet -project $(XCODE_PROJECT) -target $(APP_NAME) \
 		-configuration $(XCODE_CONFIGURATION) SYMROOT="$(CURDIR)/$(XCODE_BUILD_DIR)" \
+		COMPILER_INDEX_STORE_ENABLE=NO \
 		MARKETING_VERSION=$(VERSION) CURRENT_PROJECT_VERSION=$(VERSION) build
 	@rm -rf $(APP_BUNDLE)
 	@cp -R $(XCODE_BUILD_DIR)/$(XCODE_CONFIGURATION)/$(APP_NAME).app $(APP_BUNDLE)

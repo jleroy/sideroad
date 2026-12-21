@@ -84,7 +84,11 @@ private struct GeneralSettings: View {
                     Text("Default Team")
                     Text("Team preselected to sign apps.")
                 }
+            } header: {
+                Text("Signing")
+            }
 
+            Section {
                 Picker("Language", selection: $language) {
                     Text("System Language").tag(String?.none)
                     Divider()
@@ -105,6 +109,8 @@ private struct GeneralSettings: View {
                         Text("Restart Sideroad to use the new language.")
                     }
                 }
+            } header: {
+                Text("Interface")
             }
         }
         .formStyle(.grouped)
@@ -352,10 +358,39 @@ private struct AdvancedSettings: View {
     @State private var server = ""
     @State private var isResetPresented = false
     @State private var isRemovePairingPresented = false
+    @State private var isReplaceLinkPresented = false
+    @State private var linkState = CommandLineLink.State.missing
     @FocusState private var isServerFocused: Bool
 
     var body: some View {
         Form {
+            Section {
+                LabeledContent {
+                    switch linkState {
+                    case .missing:
+                        Button("Install…", action: installLink)
+                    case .installed:
+                        Button("Remove…", action: removeLink)
+                    case .other:
+                        Button("Replace…") {
+                            isReplaceLinkPresented = true
+                        }
+                    }
+                } label: {
+                    Text("Command-Line Tool")
+                    switch linkState {
+                    case .missing:
+                        Text("Install the sideroad command in /usr/local/bin to use Sideroad from a terminal.")
+                    case .installed:
+                        Text("The sideroad command is installed in /usr/local/bin.")
+                    case .other:
+                        Text("The sideroad command in /usr/local/bin opens another copy of Sideroad.")
+                    }
+                }
+            } header: {
+                Text("Command Line")
+            }
+
             Section {
                 TextField(text: $server, prompt: Text(verbatim: defaultAnisetteServer())) {
                     Text("Server")
@@ -404,9 +439,10 @@ private struct AdvancedSettings: View {
         // Only as tall as its content: the window fits each tab.
         .scrollDisabled(true)
         .fixedSize(horizontal: false, vertical: true)
-        .scrollDisabled(true)
-        .fixedSize(horizontal: false, vertical: true)
-        .onAppear { server = model.anisetteServer() }
+        .onAppear {
+            server = model.anisetteServer()
+            linkState = CommandLineLink.state
+        }
         .confirmationDialog(
             "Reset the Anisette Data?",
             isPresented: $isResetPresented
@@ -429,6 +465,39 @@ private struct AdvancedSettings: View {
         } message: {
             Text("Apps keep the pairing files they already have. Sideroad will pair again with a device the next time you install a pairing file on it.")
         }
+        .confirmationDialog(
+            "Replace the sideroad Command?",
+            isPresented: $isReplaceLinkPresented
+        ) {
+            Button("Replace", role: .destructive, action: installLink)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("“\(CommandLineLink.path)” will be replaced with a link to this copy of Sideroad.")
+        }
+    }
+
+    private func installLink() {
+        changeLink(
+            CommandLineLink.install,
+            failure: String(localized: "The sideroad command could not be installed.")
+        )
+    }
+
+    private func removeLink() {
+        changeLink(
+            CommandLineLink.remove,
+            failure: String(localized: "The sideroad command could not be removed.")
+        )
+    }
+
+    private func changeLink(_ change: () throws -> Void, failure: String) {
+        do {
+            try change()
+        } catch CocoaError.userCancelled {
+        } catch {
+            model.presentedError = PresentedError(title: failure, error: error)
+        }
+        linkState = CommandLineLink.state
     }
 
     private func saveServer() {

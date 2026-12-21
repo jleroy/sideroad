@@ -1,4 +1,5 @@
-//! The devices connected to this Mac, for the sidebar of the app.
+//! The devices connected to this Mac, for the sidebar of the app and the
+//! command line.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -106,20 +107,8 @@ pub fn start_device_monitor(
     observer: Arc<dyn DeviceObserver>,
     mac_name: String,
 ) {
-    if let Some(udid) = mac::udid() {
-        observer.device_connected(DeviceInfo {
-            connection_id: THIS_MAC,
-            udid: udid.0,
-            name: if mac_name.is_empty() {
-                "Mac".into()
-            } else {
-                mac_name
-            },
-            kind: DeviceKind::Mac,
-            connection: ConnectionKind::Local,
-            model_identifier: String::new(),
-            os_version: String::new(),
-        });
+    if let Some(mac) = this_mac(mac_name) {
+        observer.device_connected(mac);
     }
 
     // Watching usbmuxd isn't `Send`: it runs on its own thread.
@@ -127,6 +116,41 @@ pub fn start_device_monitor(
         .name("sideroad-devices".into())
         .spawn(move || runtime::block_on_current_thread(watch(observer)))
         .expect("failed to start the device monitor");
+}
+
+/// This Mac and the devices connected to it, each through its fastest
+/// connection, at this moment.
+#[uniffi::export]
+pub async fn connected_devices(mac_name: String) -> Result<Vec<DeviceInfo>> {
+    runtime::spawn_blocking(move || async move {
+        let mut connections = Usbmuxd::system()
+            .connections()
+            .await
+            .map_err(SideroadError::failed)?;
+        connections.sort_by_key(|device| device.connection);
+        let mut devices: Vec<_> = this_mac(mac_name).into_iter().collect();
+        let mut listed = HashSet::new();
+        for device in connections {
+            if listed.insert(device.udid.clone()) {
+                devices.push(info(&device).await);
+            }
+        }
+        Ok(devices)
+    })
+    .await
+}
+
+fn this_mac(name: String) -> Option<DeviceInfo> {
+    let udid = mac::udid()?;
+    Some(DeviceInfo {
+        connection_id: THIS_MAC,
+        udid: udid.0,
+        name: if name.is_empty() { "Mac".into() } else { name },
+        kind: DeviceKind::Mac,
+        connection: ConnectionKind::Local,
+        model_identifier: String::new(),
+        os_version: String::new(),
+    })
 }
 
 /// Reports the connections to `observer`, and starts again when usbmuxd

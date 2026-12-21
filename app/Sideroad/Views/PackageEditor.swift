@@ -98,7 +98,7 @@ private struct StatusBar: View {
                     if session.isCancelling {
                         Text("Canceling…")
                     } else if let transfer {
-                        Text(transferTitle(transfer))
+                        Text(transfer.title)
                     } else {
                         Text(step.title)
                     }
@@ -108,7 +108,7 @@ private struct StatusBar: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 .disabled(!session.canCancel)
-                .help(cancelHelp(for: step))
+                .help(step.cannotCancel.map { Text($0) } ?? Text(verbatim: ""))
             case .installed(let deviceName):
                 ResultLabel("Installed on “\(deviceName)”", dismiss: session.dismissResult)
                 Spacer()
@@ -144,22 +144,6 @@ private struct StatusBar: View {
             }
         }
         .frame(minHeight: 28)
-    }
-}
-
-/// Such as "Sending the app to the device… 12 MB of 300 MB".
-private func transferTitle(_ transfer: Transfer) -> String {
-    let size = { (bytes: UInt64) in
-        Int64(clamping: bytes).formatted(.byteCount(style: .file))
-    }
-    return String(localized: "Sending the app to the device… \(size(transfer.sent)) of \(size(transfer.total))")
-}
-
-private func cancelHelp(for step: InstallStep) -> LocalizedStringKey {
-    switch step {
-    case .installing: "The app is being installed. This step can’t be canceled."
-    case .exporting: "The app is being exported. This step can’t be canceled."
-    default: ""
     }
 }
 
@@ -534,23 +518,6 @@ private struct TeamPicker: View {
             case nil:
                 break
             }
-        }
-    }
-}
-
-// MARK: - Progress
-
-private extension InstallStep {
-    var title: LocalizedStringKey {
-        switch self {
-        case .checkingAccount: "Checking the Apple Account…"
-        case .registeringDevice: "Registering the device…"
-        case .extracting: "Extracting the app…"
-        case .signing: "Signing the app…"
-        case .sending: "Sending the app to the device…"
-        case .installing: "Installing the app…"
-        case .exporting: "Exporting the app…"
-        case .finished: "Done"
         }
     }
 }

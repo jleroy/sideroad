@@ -19,8 +19,11 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
 - App (also builds the Rust library and the Swift bindings):
   ```
   xcodebuild -quiet -project app/Sideroad.xcodeproj -target Sideroad \
-      -configuration Debug SYMROOT=$PWD/build/xcode build
+      -configuration Debug SYMROOT=$PWD/build/xcode \
+      COMPILER_INDEX_STORE_ENABLE=NO build
   ```
+  Without a scheme, xcodebuild has no index store directory: the package
+  targets would write their index in a folder named `-Xcc` in the project.
 - Release check before committing: `make clean && make PROFILE=release`. The
   release profile aborts on panic: a panic quits the app.
 - Rust: `cargo check --workspace --all-targets`. Check the whole workspace:
@@ -40,9 +43,11 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
   GrandSlam token of each account and its signing keys by team, and the
   remote pairing record of each device by UDID. The app is signed ad hoc, so
   macOS asks again for access to the item after each build.
-- One binary: the app also works as a command-line tool when launched with
-  arguments, through the same FFI. The app offers to create a `sideroad` symlink
-  to its executable.
+- One binary: the app also works as a command-line tool when launched through
+  its `sideroad` link, or with a first argument that doesn't start with a dash
+  (the system passes its own, such as `-NSDocumentRevisionsDebugMode`). It uses
+  the same FFI and models. Settings > Advanced creates the link in
+  /usr/local/bin.
 
 ## Code style
 
@@ -81,6 +86,12 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
   (`app/Sideroad/Resources/Localizable.xcstrings`): English source, French
   translation. Rust error messages are English and are mapped to localized text
   in Swift.
+- The command-line mode (`CommandLine/`, swift-argument-parser) is in English
+  only, like the help that swift-argument-parser writes: it forces English at
+  launch, and its own texts are plain strings, outside the String Catalog. Its
+  options and rules follow the editor of the app: `--device` is always a UDID,
+  even for this Mac, and `--account` and `--team` are always required to sign
+  with an Apple Account.
 
 ## UI text
 
@@ -126,8 +137,8 @@ The backend is rewritten in steps, each leaving the app working:
    tokens.
 3. `sideroad_developer`: typed developer API client.
 4. `sideroad_signing`: bundle model, App ID and app group plan, signing, tweaks.
-5. `sideroad_device`: installation and pairing. ← current
-6. Command-line mode in the app binary.
+5. `sideroad_device`: installation and pairing.
+6. Command-line mode in the app binary. ← current
 7. Removal of the old crates (`sideroad_utils`, `sideroad_store`,
    `sideroad_gestalt`) and `apps/sideroad_cli`.
 

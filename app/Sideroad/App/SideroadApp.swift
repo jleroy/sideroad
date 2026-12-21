@@ -1,6 +1,5 @@
 import SwiftUI
 
-@main
 struct SideroadApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 

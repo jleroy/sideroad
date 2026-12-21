@@ -54,6 +54,16 @@
         }
       }
     },
+    "“%@” will be replaced with a link to this copy of Sideroad." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » sera remplacé par un lien vers cette copie de Sideroad."
+          }
+        }
+      }
+    },
     "%@ (%@)" : {
       "shouldTranslate" : false
     },
@@ -632,6 +642,26 @@
         }
       }
     },
+    "Command Line" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligne de commande"
+          }
+        }
+      }
+    },
+    "Command-Line Tool" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outil en ligne de commande"
+          }
+        }
+      }
+    },
     "Connect an iPhone or iPad to this Mac with a cable, or trust it over Wi‑Fi." : {
       "localizations" : {
         "fr" : {
@@ -962,16 +992,6 @@
         }
       }
     },
-    "Exporting the app…" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exportation de l’app…"
-          }
-        }
-      }
-    },
     "Extracting the app…" : {
       "localizations" : {
         "fr" : {
@@ -1132,6 +1152,26 @@
         }
       }
     },
+    "Install the sideroad command in /usr/local/bin to use Sideroad from a terminal." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installez la commande sideroad dans /usr/local/bin pour utiliser Sideroad depuis un terminal."
+          }
+        }
+      }
+    },
+    "Install…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer…"
+          }
+        }
+      }
+    },
     "Installed" : {
       "localizations" : {
         "fr" : {
@@ -1158,6 +1198,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Installation de l’app…"
+          }
+        }
+      }
+    },
+    "Interface" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interface"
           }
         }
       }
@@ -1658,6 +1708,26 @@
         }
       }
     },
+    "Replace the sideroad Command?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer la commande sideroad ?"
+          }
+        }
+      }
+    },
+    "Replace…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer…"
+          }
+        }
+      }
+    },
     "Required" : {
       "localizations" : {
         "fr" : {
@@ -2041,6 +2111,16 @@
         }
       }
     },
+    "The .ipa file is being written. This last step can’t be canceled." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier .ipa est en cours d’écriture. Cette dernière étape ne peut pas être annulée."
+          }
+        }
+      }
+    },
     "The account could not be removed." : {
       "localizations" : {
         "fr" : {
@@ -2141,22 +2221,12 @@
         }
       }
     },
-    "The app is being exported. This step can’t be canceled." : {
+    "The app is being installed. This last step can’t be canceled." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app est en cours d’exportation. Cette étape ne peut pas être annulée."
-          }
-        }
-      }
-    },
-    "The app is being installed. This step can’t be canceled." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’app est en cours d’installation. Cette étape ne peut pas être annulée."
+            "value" : "L’app est en cours d’installation. Cette dernière étape ne peut pas être annulée."
           }
         }
       }
@@ -2347,6 +2417,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le mot de passe est incorrect."
+          }
+        }
+      }
+    },
+    "The sideroad command could not be installed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La commande sideroad n’a pas pu être installée."
+          }
+        }
+      }
+    },
+    "The sideroad command could not be removed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La commande sideroad n’a pas pu être supprimée."
+          }
+        }
+      }
+    },
+    "The sideroad command in /usr/local/bin opens another copy of Sideroad." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La commande sideroad de /usr/local/bin ouvre une autre copie de Sideroad."
+          }
+        }
+      }
+    },
+    "The sideroad command is installed in /usr/local/bin." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La commande sideroad est installée dans /usr/local/bin."
           }
         }
       }
@@ -2635,6 +2745,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lorsque Sideroad installe une app sur un appareil, il enregistre cet appareil auprès d’Apple. Les apps signées avec cette équipe, et les fichiers « .ipa » exportés avec elle, ne peuvent être installés que sur ces appareils. Les comptes Apple gratuits peuvent enregistrer jusqu’à 3 appareils."
+          }
+        }
+      }
+    },
+    "Writing the .ipa file…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écriture du fichier .ipa…"
           }
         }
       }
