@@ -100,8 +100,6 @@ struct PresentedError: Identifiable {
             return String(localized: "This Apple Account has no team.")
         case .TeamUnavailable(let teamID):
             return String(localized: "The team \(teamID) is no longer available. Choose another team.")
-        case .CertificateExportFailed:
-            return String(localized: "The certificate could not be exported.")
         case .InvalidEntitlements:
             return String(localized: "The entitlements file isn’t a valid property list.")
         case .EntitlementsNotAllowed(let entitlements):

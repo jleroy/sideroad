@@ -1,0 +1,297 @@
+//! Code signature of an app and of the bundles and libraries in it.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use apple_codesign_quick::{
+    BundleInputs, BundleSigner, CodeSignError, RustCryptoCmsSigner,
+};
+
+use crate::{Bundle, Profile, SigningIdentity, bundle, entitlements};
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("The app is invalid")]
+    Bundle(#[from] bundle::Error),
+    #[error("The entitlements of the app are invalid")]
+    Entitlements(#[from] entitlements::Error),
+    #[error("The app couldn't be signed")]
+    Signature(#[from] CodeSignError),
+}
+
+/// How an app is signed.
+pub enum Signature<'a> {
+    /// With a development certificate, and the profile of each app by path
+    /// in the app, empty for the app itself. Apps without one get the
+    /// profile of the app. The entitlements of the `entitlements` file are
+    /// added to those of each app.
+    Team {
+        identity: &'a SigningIdentity,
+        profiles: &'a BTreeMap<PathBuf, Profile>,
+        entitlements: Option<&'a Path>,
+    },
+    /// Without a certificate, each executable keeping its entitlements:
+    /// only Macs run such apps.
+    AdHoc,
+}
+
+/// Signs `app` and everything in it, replacing their signatures.
+pub fn sign(app: &Bundle, signature: &Signature<'_>) -> Result<(), Error> {
+    let mut bundles = BTreeMap::new();
+    for bundle in std::iter::once(app.clone()).chain(app.nested_apps()?) {
+        let path = bundle
+            .path
+            .strip_prefix(&app.path)
+            .unwrap_or(&bundle.path)
+            .to_owned();
+        let executable = entitlements::read(&bundle.executable()?)?;
+        let inputs = match signature {
+            Signature::AdHoc => BundleInputs {
+                entitlements: executable.unwrap_or_default(),
+                profile: None,
+            },
+            Signature::Team {
+                profiles,
+                entitlements: file,
+                ..
+            } => {
+                let Some(profile) =
+                    profiles.get(&path).or_else(|| profiles.get(Path::new("")))
+                else {
+                    continue;
+                };
+                let mut entitlements = entitlements::for_app(
+                    &profile.entitlements,
+                    &profile.team,
+                    &bundle.identifier()?,
+                    executable.as_ref(),
+                );
+                if let Some(file) = file {
+                    entitlements::add_file(
+                        &mut entitlements,
+                        file,
+                        &profile.entitlements,
+                    )?;
+                }
+                BundleInputs {
+                    entitlements,
+                    profile: Some(profile.data.clone()),
+                }
+            }
+        };
+        bundles.insert(path, inputs);
+    }
+
+    let cms;
+    let identity = match signature {
+        Signature::AdHoc => apple_codesign_quick::SigningIdentity::AdHoc,
+        Signature::Team { identity, .. } => {
+            // Apple's intermediate and root certificates come with the
+            // signer.
+            cms = RustCryptoCmsSigner::from_der(
+                &identity.key,
+                &identity.certificate,
+                std::iter::empty::<&[u8]>(),
+            )?;
+            apple_codesign_quick::SigningIdentity::certificate(&cms)?
+        }
+    };
+    let mut bundle = apple_codesign_quick::Bundle::open(&app.path)?;
+    BundleSigner { identity, bundles }.sign(&mut bundle)?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use plist::{Dictionary, Value};
+
+    use super::*;
+    use crate::testing::{
+        app, executable, executable_with, identity, profile, write_bundle,
+    };
+
+    /// `Example.app` with a signed extension, `Frameworks/F.framework` and
+    /// a loose library.
+    fn example(dir: &Path) -> Bundle {
+        let app = app(dir);
+        let extension = write_bundle(
+            &app.path.join("PlugIns"),
+            "S.appex",
+            &[
+                ("CFBundleIdentifier", "com.example.app.share"),
+                ("CFBundleExecutable", "S"),
+            ],
+        );
+        let groups = Value::Array(vec!["ABCDE12345.shared".into()]);
+        let entitlements = Dictionary::from_iter([(
+            "keychain-access-groups".to_owned(),
+            groups,
+        )]);
+        fs::write(extension.path.join("S"), executable_with(entitlements))
+            .unwrap();
+        let framework = app.path.join("Frameworks/F.framework");
+        fs::create_dir_all(&framework).unwrap();
+        plist::to_file_xml(
+            framework.join("Info.plist"),
+            &Dictionary::from_iter([
+                ("CFBundleIdentifier".to_owned(), Value::from("com.f")),
+                ("CFBundleExecutable".to_owned(), "F".into()),
+                ("CFBundlePackageType".to_owned(), "FMWK".into()),
+            ]),
+        )
+        .unwrap();
+        fs::write(framework.join("F"), executable()).unwrap();
+        app
+    }
+
+    fn read(bundle: &Path, executable: &str) -> Option<Dictionary> {
+        entitlements::read(&bundle.join(executable)).unwrap()
+    }
+
+    #[test]
+    fn signs_with_a_certificate_and_the_profiles() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = example(dir.path());
+        let identity = identity();
+        let profile = |id| Profile::parse(profile("TEAM000001", id)).unwrap();
+        let profiles = BTreeMap::from([
+            (PathBuf::new(), profile("com.example.app")),
+            (
+                PathBuf::from("PlugIns/S.appex"),
+                profile("com.example.app.share"),
+            ),
+        ]);
+        let file = dir.path().join("custom.plist");
+        plist::to_file_xml(
+            &file,
+            &Dictionary::from_iter([(
+                "get-task-allow".to_owned(),
+                Value::from(false),
+            )]),
+        )
+        .unwrap();
+        let signature = Signature::Team {
+            identity: &identity,
+            profiles: &profiles,
+            entitlements: Some(&file),
+        };
+        sign(&app, &signature).unwrap();
+
+        let entitlements = read(&app.path, "Example").unwrap();
+        assert_eq!(entitlements["get-task-allow"], Value::from(false));
+        assert!(app.path.join("embedded.mobileprovision").exists());
+        let extension = app.path.join("PlugIns/S.appex");
+        let entitlements = read(&extension, "S").unwrap();
+        assert_eq!(
+            entitlements["application-identifier"],
+            Value::from("TEAM000001.com.example.app.share")
+        );
+        assert_eq!(
+            entitlements["keychain-access-groups"],
+            Value::Array(vec!["TEAM000001.shared".into()])
+        );
+        let framework = app.path.join("Frameworks/F.framework");
+        assert_eq!(read(&framework, "F"), Some(Dictionary::new()));
+        assert!(framework.join("_CodeSignature/CodeResources").exists());
+    }
+
+    #[test]
+    fn gives_the_profile_of_the_app_to_the_others() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = example(dir.path());
+        let identity = identity();
+        let profile = profile("TEAM000001", "com.example.app");
+        let profiles = BTreeMap::from([(
+            PathBuf::new(),
+            Profile::parse(profile).unwrap(),
+        )]);
+        let signature = Signature::Team {
+            identity: &identity,
+            profiles: &profiles,
+            entitlements: None,
+        };
+        sign(&app, &signature).unwrap();
+        let extension = app.path.join("PlugIns/S.appex");
+        assert!(extension.join("embedded.mobileprovision").exists());
+
+        // Without any profile, nothing gets entitlements.
+        let empty = BTreeMap::new();
+        let signature = Signature::Team {
+            identity: &identity,
+            profiles: &empty,
+            entitlements: None,
+        };
+        sign(&app, &signature).unwrap();
+    }
+
+    #[test]
+    fn refuses_entitlements_that_the_profile_does_not_allow() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = example(dir.path());
+        let identity = identity();
+        let profile = profile("TEAM000001", "com.example.app");
+        let profiles = BTreeMap::from([(
+            PathBuf::new(),
+            Profile::parse(profile).unwrap(),
+        )]);
+        let file = dir.path().join("custom.plist");
+        plist::to_file_xml(
+            &file,
+            &Dictionary::from_iter([(
+                "com.apple.private".to_owned(),
+                Value::from(true),
+            )]),
+        )
+        .unwrap();
+        let signature = Signature::Team {
+            identity: &identity,
+            profiles: &profiles,
+            entitlements: Some(&file),
+        };
+        assert!(matches!(
+            sign(&app, &signature),
+            Err(Error::Entitlements(entitlements::Error::NotAllowed(_)))
+        ));
+    }
+
+    #[test]
+    fn refuses_a_key_that_is_not_the_certificate_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = example(dir.path());
+        let mut identity = identity();
+        identity.key = identity.key[..10].to_vec();
+        let profiles = BTreeMap::new();
+        let signature = Signature::Team {
+            identity: &identity,
+            profiles: &profiles,
+            entitlements: None,
+        };
+        assert!(matches!(sign(&app, &signature), Err(Error::Signature(_))));
+    }
+
+    #[test]
+    fn signs_ad_hoc_keeping_the_entitlements() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = example(dir.path());
+        sign(&app, &Signature::AdHoc).unwrap();
+        let extension = app.path.join("PlugIns/S.appex");
+        let entitlements = read(&extension, "S").unwrap();
+        assert!(entitlements.contains_key("keychain-access-groups"));
+        assert!(!app.path.join("embedded.mobileprovision").exists());
+    }
+
+    #[test]
+    fn reports_invalid_apps() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = app(dir.path());
+        fs::write(app.path.join("Example"), b"not an executable").unwrap();
+        assert!(matches!(
+            sign(&app, &Signature::AdHoc),
+            Err(Error::Entitlements(_))
+        ));
+        fs::remove_file(app.path.join("Example")).unwrap();
+        assert!(sign(&app, &Signature::AdHoc).is_err());
+    }
+}

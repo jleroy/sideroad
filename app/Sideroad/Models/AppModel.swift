@@ -128,7 +128,7 @@ final class AppModel {
             defer { isOpeningPackage = false }
             do {
                 let package = try await openPackage(path: url.path(percentEncoded: false))
-                session = SigningSession(opened: try OpenedPackage(url: url, package: package))
+                session = SigningSession(opened: OpenedPackage(url: url, package: package))
             } catch {
                 presentedError = PresentedError(
                     title: String(localized: "The app could not be opened."),
@@ -147,10 +147,10 @@ struct OpenedPackage: Identifiable {
     let info: PackageInfo
     let icon: NSImage?
 
-    init(url: URL, package: AppPackage) throws {
+    init(url: URL, package: AppPackage) {
         self.url = url
         self.package = package
-        self.info = try package.info()
+        self.info = package.info()
         self.icon = info.iconPng.flatMap { NSImage(data: $0) }
     }
 }

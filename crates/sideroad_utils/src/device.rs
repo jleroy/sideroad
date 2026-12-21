@@ -4,7 +4,6 @@ use std::path::{Component, Path, PathBuf};
 use idevice::core_device_proxy::CoreDeviceProxy;
 use idevice::installation_proxy::InstallationProxyClient;
 use idevice::lockdown::LockdownClient;
-use idevice::misagent::MisagentClient;
 use idevice::provider::UsbmuxdProvider;
 use idevice::remote_pairing::{RemotePairingClient, RpPairingFile};
 use idevice::rsd::RsdHandshake;
@@ -12,7 +11,6 @@ use idevice::springboardservices::SpringBoardServicesClient;
 use idevice::usbmuxd::{Connection, UsbmuxdAddr, UsbmuxdDevice};
 use idevice::utils::installation;
 use idevice::{IdeviceService, RemoteXpcClient};
-use sideroad_core::MobileProvision;
 
 use crate::Error;
 use crate::options::SignerAppReal;
@@ -141,22 +139,6 @@ impl Device {
         let apps = ic.get_apps(Some("User"), None).await?;
 
         Ok(apps.contains_key(bundle_id))
-    }
-
-    pub async fn install_profile(&self, profile: &MobileProvision) -> Result<(), Error> {
-        if self.usbmuxd_device.is_none() {
-            return Err(Error::Other("Device is not connected via USB".to_string()));
-        }
-
-        let provider = self.usbmuxd_device.clone().unwrap().to_provider(
-            UsbmuxdAddr::from_env_var().unwrap_or_default(),
-            INSTALLATION_LABEL,
-        );
-
-        let mut mc = MisagentClient::connect(&provider).await?;
-        mc.install(profile.data.clone()).await?;
-
-        Ok(())
     }
 
     pub async fn pair(&self) -> Result<(), Error> {

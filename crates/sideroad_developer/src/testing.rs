@@ -35,6 +35,8 @@ struct DeveloperState {
     last_update: Option<Value>,
     failure: Option<(u16, String)>,
     qh65b2_failure: Option<Dictionary>,
+    /// Content of the profiles created, if not the default one.
+    profile_content: Option<Option<Vec<u8>>>,
 }
 
 type Shared = Arc<Mutex<DeveloperState>>;
@@ -82,6 +84,18 @@ impl FakeDeveloper {
     /// Adds a resource of type `kind` with these attributes.
     pub fn insert(&self, kind: &str, attributes: Value) {
         insert(&mut self.state(), kind, attributes);
+    }
+
+    /// Adds a resource of type `kind` with this id, such as a capability.
+    pub fn insert_with_id(&self, kind: &str, id: &str, attributes: Value) {
+        let mut state = self.state();
+        let resources = state.resources.entry(kind.to_owned()).or_default();
+        resources.push((id.to_owned(), attributes));
+    }
+
+    /// Gives this content to the profiles created, or none.
+    pub fn set_profile_content(&self, content: Option<Vec<u8>>) {
+        self.state().profile_content = Some(content);
     }
 
     /// Answers lists by pages of `size` resources.
@@ -201,7 +215,13 @@ async fn collection(
     if method(&headers) == Some("GET") {
         return list(&mut state, &kind, &body);
     }
-    let attributes = complete(&kind, body["data"]["attributes"].clone());
+    let mut attributes = complete(&kind, body["data"]["attributes"].clone());
+    if let ("profiles", Some(content)) = (kind.as_str(), &state.profile_content)
+    {
+        attributes["profileContent"] = content
+            .as_ref()
+            .map_or(Value::Null, |c| BASE64.encode(c).into());
+    }
     let id = insert(&mut state, &kind, attributes.clone());
     state.last_created = Some(body.0);
     let data = json!({ "id": id, "type": kind, "attributes": attributes });

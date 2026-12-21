@@ -4,9 +4,9 @@ use std::time::SystemTime;
 
 use sideroad_auth::grandslam::{self, Challenge, CodeMethod};
 use sideroad_auth::{Adsid, Anisette, GrandSlam, GsToken, Locale, SignIn};
-use sideroad_core::CertificateIdentity;
 use sideroad_developer::teams::Team;
 use sideroad_developer::{AppIdId, CertificateId, Session, TeamId};
+use sideroad_signing::{SigningIdentity, identity};
 
 use crate::devices::DeviceKind;
 use crate::error::{Result, SideroadError};
@@ -148,16 +148,14 @@ pub(crate) async fn signing_identity(
     team_id: &str,
     team_name: Option<String>,
     keys: &dyn SigningKeyStore,
-    is_export: bool,
-) -> Result<CertificateIdentity> {
+) -> Result<SigningIdentity> {
     let team_id = team_id.to_owned();
     let key = keys.signing_key(account.adsid.clone(), team_id.clone());
-    let result = CertificateIdentity::new_with_key(
+    let result = identity::obtain(
         session,
-        key.as_deref(),
-        Some(certificate_machine_name()),
         &TeamId(team_id.clone()),
-        is_export,
+        key.as_deref(),
+        &certificate_machine_name(),
     )
     .await;
     match result {
@@ -167,7 +165,7 @@ pub(crate) async fn signing_identity(
             }
             Ok(identity)
         }
-        Err(sideroad_core::Error::CertificateLimitReached) => {
+        Err(identity::Error::CertificateLimitReached) => {
             Err(SideroadError::CertificateLimitReached { team_id, team_name })
         }
         Err(error) => Err(error.into()),
@@ -516,10 +514,8 @@ impl Backend {
             let local_id = keys
                 .signing_key(account.adsid.clone(), team_id.clone())
                 .and_then(|key| {
-                    CertificateIdentity::certificate_id_with_key(
-                        &key,
-                        &certificates,
-                    )
+                    identity::certificate_with_key(&key, &certificates)
+                        .map(|certificate| certificate.id.clone())
                 });
             let mut certificates: Vec<_> = certificates
                 .into_iter()
@@ -572,12 +568,10 @@ impl Backend {
                 &team_id,
                 Some(team_name),
                 keys.as_ref(),
-                true,
             )
             .await?;
-            identity
-                .p12_data
-                .ok_or(SideroadError::CertificateExportFailed)
+            // Without password: the user doesn't know any.
+            Ok(identity.pkcs12("")?)
         })
         .await
     }

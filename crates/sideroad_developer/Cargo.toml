@@ -17,9 +17,14 @@ thiserror.workspace = true
 base64.workspace = true
 uuid.workspace = true
 x509-certificate = "0.25"
+axum = { version = "0.8", optional = true }
 
 [dev-dependencies]
 sideroad_auth = { path = "../sideroad_auth", features = ["testing"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
-axum = "0.8"
 rustls.workspace = true
+axum = "0.8"
+
+[features]
+# The fake developer services, for the tests of other crates.
+testing = ["dep:axum", "sideroad_auth/testing"]

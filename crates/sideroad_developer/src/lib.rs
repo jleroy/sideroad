@@ -11,8 +11,8 @@ pub mod profiles;
 pub mod teams;
 mod transport;
 
-#[cfg(test)]
-mod testing;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 
 use std::fmt;
 use std::sync::Arc;
@@ -77,7 +77,7 @@ impl Session {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     fn with_url(mut self, url: String) -> Self {
         self.url = url;
         self

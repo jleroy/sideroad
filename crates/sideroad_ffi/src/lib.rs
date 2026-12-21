@@ -1,8 +1,9 @@
 //! Swift bindings for the Sideroad macOS app, generated with UniFFI.
 //!
 //! This crate exposes a small, UI-oriented API over `sideroad_auth`,
-//! `sideroad_core` and `sideroad_utils`. Long-running operations are `async`
-//! on the Swift side and run on a shared Tokio runtime.
+//! `sideroad_developer`, `sideroad_signing` and `sideroad_utils`.
+//! Long-running operations are `async` on the Swift side and run on a shared
+//! Tokio runtime.
 
 mod accounts;
 mod devices;

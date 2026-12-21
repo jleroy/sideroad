@@ -1,77 +1,28 @@
-mod bundle;
-mod cgbi;
 mod device;
 mod options;
-mod package;
-mod signer;
-mod tweak;
 
 use std::path::Path;
 
-pub use bundle::{Bundle, BundleType}; // Bundle helper
 pub use device::{Device, get_device_for_id, install_app_mac}; // Device helper
 pub use options::{
     SignerApp, // Supported app types
     SignerAppReal,
-    SignerEmbedding,   // Embedding options
-    SignerFeatures,    // Feature support options
-    SignerInstallMode, // Installation mode
-    SignerMode,        // Signing mode
-    SignerOptions,     // Main
 };
-pub use package::Package; // Package helper
-pub use signer::Signer; // Signer
-pub use tweak::Tweak; // Tweak helper
 
 use thiserror::Error as ThisError;
 #[derive(Debug, ThisError)]
 pub enum Error {
-    #[error("Info.plist not found")]
-    BundleInfoPlistMissing,
     // Device
     #[error("Bundle failed to rename, make sure its available: {0}")]
     BundleFailedToCopy(String),
-    // Tweak
-    #[error("Invalid tweak file path")]
-    TweakInvalidPath,
-    #[error("Tweak extraction failed: {0}")]
-    TweakExtractionFailed(String),
-    #[error("Unsupported file type: {0}")]
-    UnsupportedFileType(String),
-
-    #[error("Zip error: {0}")]
-    Zip(#[from] zip::result::ZipError),
-    #[error("Info.plist not found")]
-    PackageInfoPlistMissing,
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
     #[error("Plist error: {0}")]
     Plist(#[from] plist::Error),
-    #[error("Core error: {0}")]
-    Core(#[from] sideroad_core::Error),
-    #[error("Developer services error: {0}")]
-    Developer(#[from] sideroad_developer::Error),
     #[error("Idevice error: {0}")]
     Idevice(#[from] idevice::IdeviceError),
-    #[error("Codesign error: {0}")]
-    Codesign(#[from] sideroad_core::AppleCodesignError),
-    #[error("The entitlements file isn't a valid property list.")]
-    InvalidEntitlements,
-    #[error("The provisioning profile doesn't allow these entitlements: {}.", .0.join(", "))]
-    EntitlementsNotAllowed(Vec<String>),
     #[error("Other error: {0}")]
     Other(String),
-    #[error("Image error: {0}")]
-    Image(#[from] image::ImageError),
-}
-
-pub trait PlistInfoTrait {
-    fn get_name(&self) -> Option<String>;
-    fn get_executable(&self) -> Option<String>;
-    fn get_bundle_identifier(&self) -> Option<String>;
-    fn get_bundle_name(&self) -> Option<String>;
-    fn get_version(&self) -> Option<String>;
-    fn get_build_version(&self) -> Option<String>;
 }
 
 pub async fn copy_dir_recursively(src: &Path, dst: &Path) -> Result<(), Error> {

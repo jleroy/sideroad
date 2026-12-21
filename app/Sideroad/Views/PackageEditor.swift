@@ -113,15 +113,17 @@ private struct StatusBar: View {
                         accounts: accounts
                     )
                 }
-                .help("Sign the app and save it as an .ipa file")
+                // Unmodified, the app would be the same as the opened file.
+                .disabled(session.options.mode == .unmodified)
+                .help(exportHelp)
                 Button("Install") {
                     if let device = model.selectedDevice {
                         session.install(on: device, accounts: accounts)
                     }
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(model.selectedDevice == nil)
-                .help(model.selectedDevice.map { "Sign the app and install it on “\($0.displayName)”" } ?? "")
+                .disabled(model.selectedDevice == nil || isAdHocOnMac)
+                .help(installHelp)
             }
         }
         .frame(minHeight: 28)
@@ -165,6 +167,32 @@ private struct ResultLabel<Actions: View>: View {
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
         }
+    }
+}
+
+private extension StatusBar {
+    /// Macs only open the iOS apps whose signature goes back to Apple.
+    var isAdHocOnMac: Bool {
+        session.options.mode == .adHoc && model.selectedDevice?.kind == .mac
+    }
+
+    var installHelp: String {
+        if isAdHocOnMac {
+            return String(localized: "Macs only open apps signed with an Apple Account.")
+        }
+        return model.selectedDevice.map {
+            if session.options.mode == .unmodified {
+                return String(localized: "Install the app on “\($0.displayName)” without signing it")
+            }
+            return String(localized: "Sign the app and install it on “\($0.displayName)”")
+        } ?? ""
+    }
+
+    var exportHelp: LocalizedStringKey {
+        if session.options.mode == .unmodified {
+            return "Choose a signing method to export the app"
+        }
+        return "Sign the app and save it as an .ipa file"
     }
 }
 
@@ -214,7 +242,7 @@ private struct SigningForm: View {
                     if !session.options.registerAppExtensions {
                         FileRow(
                             "Entitlements",
-                            description: "Replace the app’s entitlements with those of an entitlements file (.entitlements). Signing fails if your team doesn’t allow one of these entitlements.",
+                            description: "Add the entitlements of an entitlements file (.entitlements) to those of the app. Signing fails if your team doesn’t allow one of these entitlements.",
                             path: session.options.entitlementsPath,
                             choose: { choose(.entitlements) },
                             clear: { session.clearEntitlements() }

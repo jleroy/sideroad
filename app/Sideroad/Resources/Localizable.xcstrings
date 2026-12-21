@@ -14,6 +14,16 @@
         }
       }
     },
+    "Add the entitlements of an entitlements file (.entitlements) to those of the app. Signing fails if your team doesn’t allow one of these entitlements." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter aux droits de l’app ceux d’un fichier de droits (« .entitlements »). La signature échoue si votre équipe n’autorise pas l’un de ces droits."
+          }
+        }
+      }
+    },
     "Certificates" : {
       "localizations" : {
         "fr" : {
@@ -40,6 +50,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Certificats utilisés pour signer les apps avec cette équipe."
+          }
+        }
+      }
+    },
+    "Choose a signing method to export the app" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une méthode de signature pour exporter l’app"
           }
         }
       }
@@ -84,12 +104,32 @@
         }
       }
     },
+    "Install the app on “%@” without signing it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer l’app sur « %@ » sans la signer"
+          }
+        }
+      }
+    },
     "Loading Failed" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Échec du chargement"
+          }
+        }
+      }
+    },
+    "Macs only open apps signed with an Apple Account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les Mac n’ouvrent que les apps signées avec un compte Apple."
           }
         }
       }
@@ -1634,16 +1674,6 @@
         }
       }
     },
-    "Replace the app’s entitlements with those of an entitlements file (.entitlements). Signing fails if your team doesn’t allow one of these entitlements." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remplacer les droits de l’app par ceux d’un fichier de droits (« .entitlements »). La signature échoue si votre équipe n’autorise pas l’un de ces droits."
-          }
-        }
-      }
-    },
     "Required" : {
       "localizations" : {
         "fr" : {
@@ -2053,16 +2083,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les apps de « %@ » n’ont pas pu être listées."
-          }
-        }
-      }
-    },
-    "The certificate could not be exported." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le certificat n’a pas pu être exporté."
           }
         }
       }

@@ -46,9 +46,6 @@ pub enum SideroadError {
     /// The team chosen for signing is no longer available in the account.
     #[error("The team {team_id} is no longer available. Choose another team.")]
     TeamUnavailable { team_id: String },
-    /// The certificate has no private key to export.
-    #[error("The certificate could not be exported.")]
-    CertificateExportFailed,
     /// The custom entitlements file isn't a property list.
     #[error("The entitlements file isn't a valid property list.")]
     InvalidEntitlements,
@@ -129,8 +126,6 @@ impl SideroadError {
 impl From<sideroad_utils::Error> for SideroadError {
     fn from(error: sideroad_utils::Error) -> Self {
         match error {
-            sideroad_utils::Error::Core(error) => error.into(),
-            sideroad_utils::Error::Developer(error) => error.into(),
             sideroad_utils::Error::Idevice(
                 idevice::IdeviceError::ApplicationVerificationFailed(message),
             ) if message
@@ -142,10 +137,6 @@ impl From<sideroad_utils::Error> for SideroadError {
                 if message.starts_with("BundleIDConflictWithOtherIdentifier") =>
             {
                 Self::BundleIdentifierConflict
-            }
-            sideroad_utils::Error::InvalidEntitlements => Self::InvalidEntitlements,
-            sideroad_utils::Error::EntitlementsNotAllowed(entitlements) => {
-                Self::EntitlementsNotAllowed { entitlements }
             }
             error => Self::failed(error),
         }
@@ -242,20 +233,70 @@ impl From<sideroad_developer::Error> for SideroadError {
     }
 }
 
-impl From<sideroad_core::Error> for SideroadError {
-    fn from(error: sideroad_core::Error) -> Self {
+impl From<sideroad_signing::entitlements::Error> for SideroadError {
+    fn from(error: sideroad_signing::entitlements::Error) -> Self {
+        use sideroad_signing::entitlements::Error;
         match error {
-            sideroad_core::Error::Developer(error) => error.into(),
-            sideroad_core::Error::CertificateLimitReached => {
-                Self::CertificateLimitReached {
-                    team_id: String::new(),
-                    team_name: None,
-                }
+            Error::InvalidFile(_) => Self::InvalidEntitlements,
+            Error::NotAllowed(entitlements) => {
+                Self::EntitlementsNotAllowed { entitlements }
             }
-            error => Self::failed(error),
+            error => Self::failed(describe(&error)),
         }
     }
 }
+
+impl From<sideroad_signing::identity::Error> for SideroadError {
+    fn from(error: sideroad_signing::identity::Error) -> Self {
+        use sideroad_signing::identity::Error;
+        match error {
+            Error::Developer(error) => error.into(),
+            Error::CertificateLimitReached => Self::CertificateLimitReached {
+                team_id: String::new(),
+                team_name: None,
+            },
+            error => Self::failed(describe(&error)),
+        }
+    }
+}
+
+impl From<sideroad_signing::registration::Error> for SideroadError {
+    fn from(error: sideroad_signing::registration::Error) -> Self {
+        use sideroad_signing::registration::Error;
+        match error {
+            Error::Developer(error) => error.into(),
+            Error::Entitlements(error) => error.into(),
+            error => Self::failed(describe(&error)),
+        }
+    }
+}
+
+impl From<sideroad_signing::codesign::Error> for SideroadError {
+    fn from(error: sideroad_signing::codesign::Error) -> Self {
+        use sideroad_signing::codesign::Error;
+        match error {
+            Error::Entitlements(error) => error.into(),
+            error => Self::failed(describe(&error)),
+        }
+    }
+}
+
+/// Errors that only say what failed, with their sources.
+macro_rules! described {
+    ($($error:ty),* $(,)?) => {$(
+        impl From<$error> for SideroadError {
+            fn from(error: $error) -> Self {
+                Self::failed(describe(&error))
+            }
+        }
+    )*};
+}
+
+described!(
+    sideroad_signing::bundle::Error,
+    sideroad_signing::package::Error,
+    sideroad_signing::tweaks::Error,
+);
 
 impl From<std::io::Error> for SideroadError {
     fn from(error: std::io::Error) -> Self {

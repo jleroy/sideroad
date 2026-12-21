@@ -1,47 +1,20 @@
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use sideroad_utils::{
-    Package, PlistInfoTrait, SignerApp, SignerInstallMode, SignerMode, SignerOptions,
-};
+use sideroad_signing::bundle::Changes;
+use sideroad_signing::{KnownApp, Package};
 
-use crate::error::{Result, SideroadError};
+use crate::error::Result;
 use crate::runtime;
 
 /// An `.ipa` or `.tipa` file opened for signing.
 ///
 /// The file is copied to a temporary directory, removed when the object is
-/// released.
+/// released, so that the original can be moved meanwhile.
 #[derive(uniffi::Object)]
 pub struct AppPackage {
-    package: Mutex<Option<Package>>,
-    /// Defaults for this app (some apps, like LiveContainer, need specific
-    /// options).
-    defaults: SignerOptions,
-}
-
-impl AppPackage {
-    /// Returns a copy of the underlying package.
-    pub(crate) fn package(&self) -> Result<Package> {
-        self.package
-            .lock()
-            .unwrap()
-            .clone()
-            // Only `None` while the object is dropped.
-            .ok_or_else(|| SideroadError::unexpected("the package was already released"))
-    }
-
-    pub(crate) fn app(&self) -> SignerApp {
-        self.defaults.app
-    }
-}
-
-impl Drop for AppPackage {
-    fn drop(&mut self) {
-        if let Some(package) = self.package.lock().unwrap().take() {
-            package.remove_package_stage();
-        }
-    }
+    pub(crate) package: Package,
+    pub(crate) directory: tempfile::TempDir,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -58,41 +31,64 @@ pub struct PackageInfo {
 
 #[uniffi::export]
 impl AppPackage {
-    pub fn info(&self) -> Result<PackageInfo> {
-        let package = self.package()?;
-        Ok(PackageInfo {
-            name: package.get_name().unwrap_or_default(),
-            bundle_identifier: package.get_bundle_identifier().unwrap_or_default(),
-            version: package.get_version().unwrap_or_default(),
-            icon_png: package.app_icon_data.clone(),
-            extension_count: package.extension_count().try_into().unwrap_or(u32::MAX),
-        })
+    pub fn info(&self) -> PackageInfo {
+        let info = &self.package.info;
+        PackageInfo {
+            name: info.name.clone(),
+            bundle_identifier: info.identifier.clone(),
+            version: info.version.clone(),
+            icon_png: info.icon.clone(),
+            extension_count: info
+                .extension_count
+                .try_into()
+                .unwrap_or(u32::MAX),
+        }
     }
 
     /// Recommended options for this app.
     pub fn default_options(&self) -> SigningOptions {
-        SigningOptions::from(&self.defaults)
+        SigningOptions {
+            name: None,
+            bundle_identifier: None,
+            version: None,
+            icon_path: None,
+            entitlements_path: None,
+            tweaks: Vec::new(),
+            force_file_sharing: false,
+            force_game_mode: false,
+            force_pro_motion: false,
+            force_liquid_glass: false,
+            // Each app extension uses an App ID, and free accounts can only
+            // register 10 of them every 7 days.
+            register_app_extensions: false,
+            mode: SigningMode::AppleAccount,
+            action: PackageAction::Install,
+        }
+    }
+}
+
+impl AppPackage {
+    pub(crate) fn app(&self) -> Option<KnownApp> {
+        self.package.info.app
+    }
+
+    /// A new empty directory, removed with the package.
+    pub(crate) fn work_directory(&self) -> Result<PathBuf> {
+        Ok(tempfile::tempdir_in(self.directory.path())?.keep())
     }
 }
 
 /// Opens an `.ipa` or `.tipa` file.
 #[uniffi::export]
 pub async fn open_package(path: String) -> Result<Arc<AppPackage>> {
-    runtime::spawn(async move {
-        let package = tokio::task::spawn_blocking(move || Package::new(PathBuf::from(path)))
-            .await
-            .map_err(SideroadError::unexpected)??;
-
-        let mut defaults = SignerOptions::default();
-        package.load_into_signer_options(&mut defaults);
-        // Each app extension uses an App ID, and free accounts can only
-        // register 10 of them every 7 days.
-        defaults.embedding.single_profile = true;
-
-        Ok(Arc::new(AppPackage {
-            package: Mutex::new(Some(package)),
-            defaults,
-        }))
+    runtime::spawn_blocking(move || async move {
+        let directory =
+            tempfile::Builder::new().prefix("Sideroad-").tempdir()?;
+        let name = Path::new(&path).file_name().unwrap_or("App.ipa".as_ref());
+        let copy = directory.path().join(name);
+        std::fs::copy(&path, &copy)?;
+        let package = Package::open(copy)?;
+        Ok(Arc::new(AppPackage { package, directory }))
     })
     .await
 }
@@ -127,7 +123,8 @@ pub struct SigningOptions {
     pub version: Option<String>,
     /// Path to a new icon image.
     pub icon_path: Option<String>,
-    /// Path to an entitlements plist (only without `register_app_extensions`).
+    /// Path to an entitlements plist, added to those of the profile (only
+    /// without `register_app_extensions`).
     pub entitlements_path: Option<String>,
     /// Paths to the tweaks to inject (`.deb`, `.dylib`, `.framework`,
     /// `.bundle`, `.appex`).
@@ -142,69 +139,45 @@ pub struct SigningOptions {
     pub action: PackageAction,
 }
 
-impl From<&SignerOptions> for SigningOptions {
-    fn from(options: &SignerOptions) -> Self {
-        Self {
-            name: options.custom_name.clone(),
-            bundle_identifier: options.custom_identifier.clone(),
-            version: options.custom_version.clone(),
-            icon_path: path_string(&options.custom_icon),
-            entitlements_path: path_string(&options.custom_entitlements),
-            tweaks: options
-                .tweaks
-                .iter()
-                .flatten()
-                .map(|p| p.to_string_lossy().into_owned())
-                .collect(),
-            force_file_sharing: options.features.support_file_sharing,
-            force_game_mode: options.features.support_game_mode,
-            force_pro_motion: options.features.support_pro_motion,
-            force_liquid_glass: options.features.support_liquid_glass,
-            register_app_extensions: !options.embedding.single_profile,
-            mode: match options.mode {
-                SignerMode::Pem => SigningMode::AppleAccount,
-                SignerMode::Adhoc => SigningMode::AdHoc,
-                SignerMode::None => SigningMode::Unmodified,
-            },
-            action: match options.install_mode {
-                SignerInstallMode::Install => PackageAction::Install,
-                SignerInstallMode::Export => PackageAction::Export,
-            },
+impl SigningOptions {
+    /// The changes to make to the app, whose identifier gets the team as
+    /// suffix, if any, unless the user chose one.
+    pub(crate) fn changes(
+        &self,
+        identifier: &str,
+        team: Option<&str>,
+    ) -> Changes {
+        let identifier = non_empty(&self.bundle_identifier).or_else(|| {
+            team.map(|team| {
+                sideroad_signing::bundle::identifier_for_team(identifier, team)
+            })
+        });
+        Changes {
+            name: non_empty(&self.name),
+            identifier,
+            version: non_empty(&self.version),
+            icon: non_empty(&self.icon_path).map(PathBuf::from),
+            file_sharing: self.force_file_sharing,
+            game_mode: self.force_game_mode,
+            pro_motion: self.force_pro_motion,
+            liquid_glass: self.force_liquid_glass,
         }
     }
-}
 
-impl SigningOptions {
-    /// Converts back to the signer options, for the given app.
-    pub(crate) fn to_signer_options(&self, app: SignerApp) -> SignerOptions {
-        let mut options = SignerOptions::new_for_app(app);
-        options.custom_name = non_empty(&self.name);
-        options.custom_identifier = non_empty(&self.bundle_identifier);
-        options.custom_version = non_empty(&self.version);
-        options.custom_icon = non_empty(&self.icon_path).map(PathBuf::from);
-        options.custom_entitlements = non_empty(&self.entitlements_path).map(PathBuf::from);
-        options.tweaks =
-            (!self.tweaks.is_empty()).then(|| self.tweaks.iter().map(PathBuf::from).collect());
-        options.features.support_file_sharing = self.force_file_sharing;
-        options.features.support_game_mode = self.force_game_mode;
-        options.features.support_pro_motion = self.force_pro_motion;
-        options.features.support_liquid_glass = self.force_liquid_glass;
-        options.embedding.single_profile = !self.register_app_extensions;
-        options.mode = match self.mode {
-            SigningMode::AppleAccount => SignerMode::Pem,
-            SigningMode::AdHoc => SignerMode::Adhoc,
-            SigningMode::Unmodified => SignerMode::None,
-        };
-        options.install_mode = match self.action {
-            PackageAction::Install => SignerInstallMode::Install,
-            PackageAction::Export => SignerInstallMode::Export,
-        };
-        options
+    /// Whether only the app is registered, with one profile: always for
+    /// LiveContainer.
+    pub(crate) fn single_profile(&self, app: Option<KnownApp>) -> bool {
+        !self.register_app_extensions
+            || app.is_some_and(KnownApp::needs_single_profile)
     }
-}
 
-fn path_string(path: &Option<PathBuf>) -> Option<String> {
-    path.as_ref().map(|p| p.to_string_lossy().into_owned())
+    pub(crate) fn entitlements(&self) -> Option<PathBuf> {
+        non_empty(&self.entitlements_path).map(PathBuf::from)
+    }
+
+    pub(crate) fn tweaks(&self) -> Vec<PathBuf> {
+        self.tweaks.iter().map(PathBuf::from).collect()
+    }
 }
 
 fn non_empty(value: &Option<String>) -> Option<String> {

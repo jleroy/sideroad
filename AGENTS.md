@@ -9,7 +9,8 @@ through UniFFI.
 ```
 app/        Xcode project (Sideroad.xcodeproj), Swift sources (Sideroad/)
 crates/     Rust crates; the app only links sideroad_ffi
-3rdparty/   Vendored crates, to be removed by the rewrite
+3rdparty/   Vendored crates (MPL-2.0): apple-codesign-quick signs, macho
+            edits Mach-O files
 AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
 ```
 
@@ -127,8 +128,8 @@ The backend is rewritten in steps, each leaving the app working:
    ← current
 5. `sideroad_device`: installation and pairing.
 6. Command-line mode in the app binary.
-7. Removal of the old crates (`sideroad_core`, `sideroad_utils`,
-   `sideroad_store`, `sideroad_gestalt`), `3rdparty/` and `apps/sideroad_cli`.
+7. Removal of the old crates (`sideroad_utils`, `sideroad_store`,
+   `sideroad_gestalt`) and `apps/sideroad_cli`.
 
 Until then, the old crates keep their original Impactor style. New code follows
 this file.
