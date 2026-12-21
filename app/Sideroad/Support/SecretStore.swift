@@ -2,15 +2,28 @@ import Foundation
 import Security
 import os
 
-/// Secrets of the accounts and the Anisette identity of this Mac, kept in a
-/// single Keychain item: the app is signed ad hoc, so macOS asks again for
-/// access to each item after every update.
+/// Secrets of the accounts, the Anisette identity of this Mac and its
+/// pairing records with the devices, kept in a single Keychain item: the app
+/// is signed ad hoc, so macOS asks again for access to each item after every
+/// update.
 final class SecretStore: SigningKeyStore, AnisetteIdentityStore,
-    @unchecked Sendable
+    PairingRecordStore, @unchecked Sendable
 {
     private struct Secrets: Codable {
         var anisette: StoredIdentity?
         var accounts: [String: AccountSecrets] = [:]
+        /// By UDID. Optional: older items don't have it.
+        var devices: [String: DeviceSecrets]?
+    }
+
+    private struct DeviceSecrets: Codable {
+        /// Remote pairing record of this Mac with the device, which apps
+        /// such as SideStore take as their pairing file.
+        var pairingRecord: Data?
+
+        enum CodingKeys: String, CodingKey {
+            case pairingRecord = "pairing_record"
+        }
     }
 
     private struct StoredIdentity: Codable {
@@ -130,6 +143,35 @@ final class SecretStore: SigningKeyStore, AnisetteIdentityStore,
         } catch {
             Logger.secrets.error("Cannot save the signing key: \(error)")
         }
+    }
+
+    // MARK: PairingRecordStore
+
+    func pairingRecord(udid: String) -> Data? {
+        do {
+            return try withSecrets { $0.devices?[udid]?.pairingRecord }
+        } catch {
+            Logger.secrets.error("Cannot read the pairing record: \(error)")
+            return nil
+        }
+    }
+
+    func savePairingRecord(udid: String, record: Data) {
+        do {
+            try updateSecrets { secrets in
+                var devices = secrets.devices ?? [:]
+                devices[udid, default: DeviceSecrets()].pairingRecord = record
+                secrets.devices = devices
+            }
+        } catch {
+            Logger.secrets.error("Cannot save the pairing record: \(error)")
+        }
+    }
+
+    /// Forgets the pairing records of every device: Sideroad pairs again
+    /// the next time it installs a pairing file.
+    func removePairingRecords() throws {
+        try updateSecrets { $0.devices = nil }
     }
 
     // MARK: Keychain

@@ -101,6 +101,21 @@ pub enum SideroadError {
         "An app's extension installed on the device already uses this bundle identifier."
     )]
     BundleIdentifierConflict,
+    /// A Mac app has the name of the app in the Applications folder, and
+    /// the user didn't choose to replace it: it appeared after the question.
+    #[error("A Mac app named “{name}” is already in the Applications folder.")]
+    MacAppExists { name: String },
+    /// The user didn't trust this Mac on the device: iOS refuses again at
+    /// once until the cable is connected again.
+    #[error("The device didn't trust this Mac.")]
+    TrustDenied,
+    /// The device must be unlocked to pair.
+    #[error("The device is locked.")]
+    DeviceLocked,
+    /// The Mac app to replace couldn't go to the Trash: it is still there,
+    /// and the app wasn't installed.
+    #[error("“{path}” could not be moved to the Trash.")]
+    MacAppNotTrashed { path: String },
     /// A background task stopped without finishing, such as after a panic.
     #[error("The operation stopped unexpectedly: {details}")]
     Unexpected { details: String },
@@ -123,22 +138,51 @@ impl SideroadError {
     }
 }
 
-impl From<sideroad_utils::Error> for SideroadError {
-    fn from(error: sideroad_utils::Error) -> Self {
+impl From<sideroad_device::install::Error> for SideroadError {
+    fn from(error: sideroad_device::install::Error) -> Self {
+        use idevice::IdeviceError;
+        use sideroad_device::install::Error;
         match error {
-            sideroad_utils::Error::Idevice(
-                idevice::IdeviceError::ApplicationVerificationFailed(message),
-            ) if message
-                .contains("maximum number of installed apps using a free developer profile") =>
+            Error::Installation(
+                IdeviceError::ApplicationVerificationFailed(ref message),
+            ) if message.contains(
+                "maximum number of installed apps using a free developer \
+                 profile",
+            ) =>
             {
                 Self::FreeAppLimitReached
             }
-            sideroad_utils::Error::Idevice(idevice::IdeviceError::UnknownErrorType(message))
-                if message.starts_with("BundleIDConflictWithOtherIdentifier") =>
+            Error::Installation(IdeviceError::UnknownErrorType(
+                ref message,
+            )) if message
+                .starts_with("BundleIDConflictWithOtherIdentifier") =>
             {
                 Self::BundleIdentifierConflict
             }
-            error => Self::failed(error),
+            error => Self::failed(describe(&error)),
+        }
+    }
+}
+
+impl From<sideroad_device::mac::Error> for SideroadError {
+    fn from(error: sideroad_device::mac::Error) -> Self {
+        match error {
+            sideroad_device::mac::Error::NotAnIosApp(path) => {
+                Self::MacAppExists {
+                    name: path
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned(),
+                }
+            }
+            sideroad_device::mac::Error::Trash { path, message } => {
+                log::warn!("Cannot trash {}: {message}", path.display());
+                Self::MacAppNotTrashed {
+                    path: path.to_string_lossy().into_owned(),
+                }
+            }
+            error => Self::failed(describe(&error)),
         }
     }
 }
@@ -290,6 +334,17 @@ macro_rules! described {
             }
         }
     )*};
+}
+
+impl From<sideroad_device::pairing::Error> for SideroadError {
+    fn from(error: sideroad_device::pairing::Error) -> Self {
+        use sideroad_device::pairing::Error;
+        match error {
+            Error::Denied => Self::TrustDenied,
+            Error::Locked => Self::DeviceLocked,
+            error => Self::failed(describe(&error)),
+        }
+    }
 }
 
 described!(

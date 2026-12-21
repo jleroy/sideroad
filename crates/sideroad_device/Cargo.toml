@@ -1,0 +1,20 @@
+[package]
+name = "sideroad_device"
+description = "Finds the devices connected to this Mac, installs apps on them and pairs with them."
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+idevice.workspace = true
+plist.workspace = true
+thiserror.workspace = true
+futures.workspace = true
+uuid.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread"] }
+tempfile = "3"

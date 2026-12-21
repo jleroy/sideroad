@@ -106,6 +106,10 @@ struct PresentedError: Identifiable {
             return entitlements.count == 1
                 ? String(localized: "Your team doesn’t allow the entitlement \(entitlements[0]).")
                 : String(localized: "Your team doesn’t allow these entitlements: \(entitlements.formatted(.list(type: .and))).")
+        case .TrustDenied:
+            return String(localized: "The device didn’t trust this Mac. Please disconnect and reconnect the cable, then try again.")
+        case .DeviceLocked:
+            return String(localized: "The device is locked. Please unlock it, then try again.")
         case .PairingUnsupported:
             return String(localized: "Pairing files need iOS 17.4 or later.")
         case .PairingFileNotTaken:
@@ -132,6 +136,10 @@ struct PresentedError: Identifiable {
             return String(localized: "This device has reached the limit of 3 apps installed with a free Apple Account. Delete one of them from the device, then try again.")
         case .BundleIdentifierConflict:
             return String(localized: "An app’s extension installed on the device already uses this bundle identifier. Choose another one in “Edit…”, then try again.")
+        case .MacAppExists(let name):
+            return String(localized: "A Mac app named “\(name)” is already in the Applications folder. Please try again to replace it.")
+        case .MacAppNotTrashed(let path):
+            return String(localized: "“\(path)” could not be moved to the Trash.")
         case .Unexpected(let details):
             return String(localized: "The operation stopped unexpectedly: \(details)")
         case .Failed(let message):

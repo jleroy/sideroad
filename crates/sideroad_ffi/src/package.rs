@@ -45,6 +45,18 @@ impl AppPackage {
         }
     }
 
+    /// The Mac app that installing this app on this Mac would replace, such
+    /// as `/Applications/MyApp.app`: installing fails while it is there.
+    pub fn mac_app_in_the_way(&self) -> Option<String> {
+        let applications =
+            std::path::Path::new(sideroad_device::mac::APPLICATIONS);
+        sideroad_device::mac::mac_app_in_the_way(
+            &self.package.info.file_name,
+            applications,
+        )
+        .map(|path| path.to_string_lossy().into_owned())
+    }
+
     /// Recommended options for this app.
     pub fn default_options(&self) -> SigningOptions {
         SigningOptions {

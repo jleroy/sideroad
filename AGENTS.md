@@ -37,8 +37,9 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
 - The app owns the state: accounts and settings in `UserDefaults`, caches in
   memory, and secrets in one Keychain item (service `fr.harrycow.Sideroad`,
   account `secrets`): a JSON with the Anisette identity of this Mac, the
-  GrandSlam token of each account and its signing keys by team. The app is
-  signed ad hoc, so macOS asks again for access to the item after each build.
+  GrandSlam token of each account and its signing keys by team, and the
+  remote pairing record of each device by UDID. The app is signed ad hoc, so
+  macOS asks again for access to the item after each build.
 - One binary: the app also works as a command-line tool when launched with
   arguments, through the same FFI. The app offers to create a `sideroad` symlink
   to its executable.
@@ -125,8 +126,7 @@ The backend is rewritten in steps, each leaving the app working:
    tokens.
 3. `sideroad_developer`: typed developer API client.
 4. `sideroad_signing`: bundle model, App ID and app group plan, signing, tweaks.
-   ← current
-5. `sideroad_device`: installation and pairing.
+5. `sideroad_device`: installation and pairing. ← current
 6. Command-line mode in the app binary.
 7. Removal of the old crates (`sideroad_utils`, `sideroad_store`,
    `sideroad_gestalt`) and `apps/sideroad_cli`.

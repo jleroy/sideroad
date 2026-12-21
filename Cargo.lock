@@ -3371,6 +3371,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sideroad_device"
+version = "1.0.0"
+dependencies = [
+ "futures",
+ "idevice",
+ "plist",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "sideroad_ffi"
 version = "1.0.0"
 dependencies = [
@@ -3383,9 +3396,8 @@ dependencies = [
  "rustls",
  "sideroad_auth",
  "sideroad_developer",
- "sideroad_gestalt",
+ "sideroad_device",
  "sideroad_signing",
- "sideroad_utils",
  "tempfile",
  "thiserror",
  "tokio",

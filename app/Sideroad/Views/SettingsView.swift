@@ -282,6 +282,7 @@ private struct AdvancedSettings: View {
     let model: AccountsModel
     @State private var server = ""
     @State private var isResetPresented = false
+    @State private var isRemovePairingPresented = false
     @State private var language = AppLanguage.selected
     @FocusState private var isServerFocused: Bool
 
@@ -341,6 +342,19 @@ private struct AdvancedSettings: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+
+            Section {
+                LabeledContent {
+                    Button("Remove…") {
+                        isRemovePairingPresented = true
+                    }
+                } label: {
+                    Text("Pairing Records")
+                    Text("Sideroad keeps a pairing record for each device whose apps receive a pairing file. Remove them if you no longer use these devices.")
+                }
+            } header: {
+                Text("Devices")
+            }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
@@ -357,6 +371,17 @@ private struct AdvancedSettings: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Every account will have to sign in again. Apple will then see this Mac as a new device and may ask for a two-factor code again.")
+        }
+        .confirmationDialog(
+            "Remove the Pairing Records?",
+            isPresented: $isRemovePairingPresented
+        ) {
+            Button("Remove", role: .destructive) {
+                model.removePairingRecords()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Apps keep the pairing files they already have. Sideroad will pair again with a device the next time you install a pairing file on it.")
         }
     }
 

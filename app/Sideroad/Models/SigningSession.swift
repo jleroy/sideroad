@@ -7,7 +7,8 @@ import Observation
 final class SigningSession {
     enum Phase: Equatable {
         case idle
-        case working(InstallStep, fraction: Double)
+        /// `transfer` is set while sending the app to the device.
+        case working(InstallStep, fraction: Double, transfer: Transfer?)
         /// Installed on the device with this name.
         case installed(deviceName: String)
         /// Signed and saved as an `.ipa` file.
@@ -24,6 +25,18 @@ final class SigningSession {
     private(set) var isCancelling = false
 
     private var cancellation: InstallCancellation?
+
+    /// A Mac app that installing on this Mac would replace, until the user
+    /// decides.
+    struct MacAppReplacement: Equatable {
+        /// Such as "/Applications/MyApp.app".
+        let path: String
+        let device: DeviceInfo
+
+        var fileName: String { URL(filePath: path).lastPathComponent }
+    }
+
+    var macAppToReplace: MacAppReplacement?
 
     init(opened: OpenedPackage) {
         self.opened = opened
@@ -76,7 +89,7 @@ final class SigningSession {
     /// Whether the installation can still be canceled: not during its last
     /// step.
     var canCancel: Bool {
-        guard case .working(let step, _) = phase, !isCancelling else { return false }
+        guard case .working(let step, _, _) = phase, !isCancelling else { return false }
         return ![.installing, .exporting, .finished].contains(step)
     }
 
@@ -86,17 +99,40 @@ final class SigningSession {
         isCancelling = true
     }
 
-    /// Signs the app, then installs it on the device.
-    func install(on device: DeviceInfo, accounts: AccountsModel) {
+    /// Signs the app, then installs it on the device. On this Mac, first asks
+    /// whether to replace a Mac app of the same name.
+    func install(
+        on device: DeviceInfo,
+        replacingMacApp: Bool = false,
+        accounts: AccountsModel
+    ) {
+        if device.kind == .mac, !replacingMacApp,
+           let path = opened.package.macAppInTheWay()
+        {
+            macAppToReplace = MacAppReplacement(path: path, device: device)
+            return
+        }
         var options = options
         options.action = .install
         run(
             options,
             accounts: accounts,
-            deviceID: device.id,
+            device: TargetDevice(
+                udid: device.udid,
+                name: device.name,
+                replaceMacApp: replacingMacApp
+            ),
             deviceName: device.displayName,
             destination: nil
         )
+    }
+
+    /// Installs the app on this Mac, moving the Mac app in the way to the
+    /// Trash once the installation can no longer be canceled.
+    func replaceMacApp(accounts: AccountsModel) {
+        guard let replacement = macAppToReplace else { return }
+        macAppToReplace = nil
+        install(on: replacement.device, replacingMacApp: true, accounts: accounts)
     }
 
     /// Asks where to save the app, then signs it and saves it there.
@@ -121,7 +157,15 @@ final class SigningSession {
             run(
                 options,
                 accounts: accounts,
-                deviceID: device?.kind == .mac ? nil : device?.id,
+                device: device.flatMap { device in
+                    device.kind == .mac
+                        ? nil
+                        : TargetDevice(
+                            udid: device.udid,
+                            name: device.name,
+                            replaceMacApp: false
+                        )
+                },
                 deviceName: nil,
                 destination: destination
             )
@@ -141,23 +185,25 @@ final class SigningSession {
     private func run(
         _ options: SigningOptions,
         accounts: AccountsModel,
-        deviceID: UInt32?,
+        device: TargetDevice?,
         deviceName: String?,
         destination: URL?
     ) {
         guard !isWorking else { return }
-        phase = .working(.checkingAccount, fraction: 0)
+        phase = .working(.checkingAccount, fraction: 0, transfer: nil)
         isCancelling = false
         let cancellation = InstallCancellation()
         self.cancellation = cancellation
 
-        let (updates, continuation) = AsyncStream<(InstallStep, Double)>.makeStream()
+        let (updates, continuation) = AsyncStream<
+            (InstallStep, Double, Transfer?)
+        >.makeStream()
         let progress = ProgressForwarder(continuation: continuation)
         let package = opened.package
 
         Task {
-            for await (step, fraction) in updates where isWorking {
-                phase = .working(step, fraction: fraction)
+            for await (step, fraction, transfer) in updates where isWorking {
+                phase = .working(step, fraction: fraction, transfer: transfer)
             }
         }
 
@@ -171,7 +217,7 @@ final class SigningSession {
                     package: package,
                     options: options,
                     account: try accounts.signingContext(),
-                    deviceId: deviceID,
+                    device: device,
                     progress: progress,
                     cancellation: cancellation
                 )
@@ -207,13 +253,15 @@ final class SigningSession {
 
 /// Progress of the installation, reported by Rust from a background thread.
 private final class ProgressForwarder: InstallProgress {
-    let continuation: AsyncStream<(InstallStep, Double)>.Continuation
+    let continuation: AsyncStream<(InstallStep, Double, Transfer?)>.Continuation
 
-    init(continuation: AsyncStream<(InstallStep, Double)>.Continuation) {
+    init(
+        continuation: AsyncStream<(InstallStep, Double, Transfer?)>.Continuation
+    ) {
         self.continuation = continuation
     }
 
-    func update(step: InstallStep, fraction: Double) {
-        continuation.yield((step, fraction))
+    func update(step: InstallStep, fraction: Double, transfer: Transfer?) {
+        continuation.yield((step, fraction, transfer))
     }
 }

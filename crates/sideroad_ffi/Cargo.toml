@@ -20,7 +20,7 @@ path = "uniffi-bindgen-swift.rs"
 uniffi = { version = "0.33", features = ["cli"] }
 async-trait = "0.1"
 idevice.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["time"] }
 thiserror.workspace = true
 futures.workspace = true
 env_logger.workspace = true
@@ -32,6 +32,5 @@ tokio-tungstenite = "0.27"
 tempfile = "3"
 sideroad_auth = { path = "../sideroad_auth" }
 sideroad_developer = { path = "../sideroad_developer" }
-sideroad_gestalt = { path = "../sideroad_gestalt" }
+sideroad_device = { path = "../sideroad_device" }
 sideroad_signing = { path = "../sideroad_signing" }
-sideroad_utils = { path = "../sideroad_utils" }

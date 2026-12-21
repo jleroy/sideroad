@@ -14,6 +14,16 @@
         }
       }
     },
+    "“%@” could not be moved to the Trash." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » n’a pas pu être placé dans la corbeille."
+          }
+        }
+      }
+    },
     "“%@” could not be paired." : {
       "localizations" : {
         "fr" : {
@@ -34,21 +44,21 @@
         }
       }
     },
+    "“%@” isn’t an iOS app. It will be moved to the Trash, then the app will be installed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » n’est pas une app iOS. Elle sera placée dans la corbeille, puis l’app sera installée."
+          }
+        }
+      }
+    },
     "%@ (%@)" : {
       "shouldTranslate" : false
     },
     "%@ %@" : {
       "shouldTranslate" : false
-    },
-    "%@ This can take a few minutes." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ Cela peut prendre quelques minutes."
-          }
-        }
-      }
     },
     "%lld App IDs registered." : {
       "localizations" : {
@@ -168,6 +178,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "6 chiffres"
+          }
+        }
+      }
+    },
+    "A Mac app named “%@” is already in the Applications folder. Please try again to replace it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une app Mac nommée « %@ » est déjà dans le dossier Applications. Veuillez réessayer pour la remplacer."
           }
         }
       }
@@ -388,6 +408,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les apps installées sans signature ne peuvent pas être modifiées."
+          }
+        }
+      }
+    },
+    "Apps keep the pairing files they already have. Sideroad will pair again with a device the next time you install a pairing file on it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les apps gardent les fichiers d’appairage qu’elles ont déjà. Sideroad s’appairera de nouveau avec un appareil la prochaine fois que vous y installerez un fichier d’appairage."
           }
         }
       }
@@ -1428,6 +1458,16 @@
         }
       }
     },
+    "Pairing Records" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrements d’appairage"
+          }
+        }
+      }
+    },
     "Password" : {
       "localizations" : {
         "fr" : {
@@ -1544,6 +1584,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer le compte"
+          }
+        }
+      }
+    },
+    "Remove the Pairing Records?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les enregistrements d’appairage ?"
+          }
+        }
+      }
+    },
+    "Remove…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer…"
+          }
+        }
+      }
+    },
+    "Replace" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer"
+          }
+        }
+      }
+    },
+    "Replace “%@”?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer « %@ » ?"
           }
         }
       }
@@ -1683,7 +1763,17 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoi de l’app à l’appareil…"
+            "value" : "Transfert de l’app vers l’appareil…"
+          }
+        }
+      }
+    },
+    "Sending the app to the device… %@ of %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfert de l’app vers l’appareil… %1$@ sur %2$@"
           }
         }
       }
@@ -1757,6 +1847,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sideroad n’a pas pu se connecter au serveur Anisette. Veuillez vérifier votre connexion à Internet ainsi que l’adresse du serveur dans Réglages > Avancé."
+          }
+        }
+      }
+    },
+    "Sideroad keeps a pairing record for each device whose apps receive a pairing file. Remove them if you no longer use these devices." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sideroad garde un enregistrement d’appairage pour chaque appareil dont les apps reçoivent un fichier d’appairage. Supprimez-les si vous n’utilisez plus ces appareils."
           }
         }
       }
@@ -2091,6 +2191,26 @@
         }
       }
     },
+    "The device didn’t trust this Mac. Please disconnect and reconnect the cable, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appareil n’a pas fait confiance à ce Mac. Veuillez débrancher et rebrancher le câble, puis réessayer."
+          }
+        }
+      }
+    },
+    "The device is locked. Please unlock it, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’appareil est verrouillé. Veuillez le déverrouiller puis réessayer."
+          }
+        }
+      }
+    },
     "The device is no longer connected." : {
       "localizations" : {
         "fr" : {
@@ -2167,6 +2287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le fichier d’appairage n’a pas pu être installé dans « %@ »."
+          }
+        }
+      }
+    },
+    "The pairing records could not be removed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les enregistrements d’appairage n’ont pas pu être supprimés."
           }
         }
       }

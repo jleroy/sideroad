@@ -6,8 +6,10 @@ struct PairingSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: PairingModel
 
-    init(device: DeviceInfo) {
-        _model = State(initialValue: PairingModel(device: device))
+    init(device: DeviceInfo, records: any PairingRecordStore) {
+        _model = State(
+            initialValue: PairingModel(device: device, records: records)
+        )
     }
 
     var body: some View {
@@ -142,6 +144,8 @@ private final class PairingModel {
     }
 
     let device: DeviceInfo
+    /// The remote pairing records installed in the apps.
+    let records: any PairingRecordStore
     /// Apps that take a pairing file; `nil` until loaded.
     private(set) var apps: [PairingApp]?
     private(set) var isLoading = false
@@ -153,15 +157,16 @@ private final class PairingModel {
         statuses.values.contains { $0 == .installing }
     }
 
-    init(device: DeviceInfo) {
+    init(device: DeviceInfo, records: any PairingRecordStore) {
         self.device = device
+        self.records = records
     }
 
     func load() async {
         isLoading = true
         defer { isLoading = false }
         do {
-            apps = try await pairingApps(deviceId: device.id)
+            apps = try await pairingApps(udid: device.udid)
             statuses = [:]
         } catch {
             apps = apps ?? []
@@ -175,7 +180,12 @@ private final class PairingModel {
     func install(in app: PairingApp, bundleIdentifier: String) async {
         statuses[bundleIdentifier] = .installing
         do {
-            try await installPairingFile(deviceId: device.id, bundleIdentifier: bundleIdentifier)
+            try await installPairingFile(
+                udid: device.udid,
+                bundleIdentifier: bundleIdentifier,
+                hostName: DeviceInfo.computerName ?? "Mac",
+                store: records
+            )
             statuses[bundleIdentifier] = .installed
         } catch {
             statuses[bundleIdentifier] = nil

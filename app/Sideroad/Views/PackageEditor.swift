@@ -23,6 +23,23 @@ struct PackageEditor: View {
             model.open(url)
             return true
         }
+        .confirmationDialog(
+            session.macAppToReplace.map {
+                String(localized: "Replace “\($0.fileName)”?")
+            } ?? "",
+            isPresented: Binding(
+                get: { session.macAppToReplace != nil },
+                set: { if !$0 { session.macAppToReplace = nil } }
+            ),
+            presenting: session.macAppToReplace
+        ) { _ in
+            Button("Replace", role: .destructive) {
+                session.replaceMacApp(accounts: accounts)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { replacement in
+            Text("“\(replacement.path)” isn’t an iOS app. It will be moved to the Trash, then the app will be installed.")
+        }
         .alert(
             session.presentedError?.title ?? "",
             isPresented: Binding(
@@ -76,12 +93,12 @@ private struct StatusBar: View {
             switch session.phase {
             case .idle:
                 Spacer()
-            case .working(let step, let fraction):
+            case .working(let step, let fraction, let transfer):
                 ProgressView(value: fraction) {
                     if session.isCancelling {
                         Text("Canceling…")
-                    } else if step == .sending {
-                        Text("\(Text(step.title)) This can take a few minutes.")
+                    } else if let transfer {
+                        Text(transferTitle(transfer))
                     } else {
                         Text(step.title)
                     }
@@ -128,6 +145,14 @@ private struct StatusBar: View {
         }
         .frame(minHeight: 28)
     }
+}
+
+/// Such as "Sending the app to the device… 12 MB of 300 MB".
+private func transferTitle(_ transfer: Transfer) -> String {
+    let size = { (bytes: UInt64) in
+        Int64(clamping: bytes).formatted(.byteCount(style: .file))
+    }
+    return String(localized: "Sending the app to the device… \(size(transfer.sent)) of \(size(transfer.total))")
 }
 
 private func cancelHelp(for step: InstallStep) -> LocalizedStringKey {

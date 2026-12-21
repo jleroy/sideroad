@@ -461,6 +461,17 @@ final class AccountsModel {
         }
     }
 
+    func removePairingRecords() {
+        do {
+            try secrets.removePairingRecords()
+        } catch {
+            presentedError = PresentedError(
+                title: String(localized: "The pairing records could not be removed."),
+                error: error
+            )
+        }
+    }
+
     private static func backend(
         server: String?,
         secrets: SecretStore

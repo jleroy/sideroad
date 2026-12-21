@@ -2,7 +2,10 @@ import Foundation
 import SystemConfiguration
 import UniformTypeIdentifiers
 
-extension DeviceInfo: Identifiable {}
+extension DeviceInfo: Identifiable {
+    /// A device can have several connections: they share its UDID.
+    public var id: String { udid }
+}
 
 extension DeviceInfo {
     var displayName: String {

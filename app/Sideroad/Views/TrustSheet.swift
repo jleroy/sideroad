@@ -65,7 +65,7 @@ struct TrustSheet: View {
         isPairing = true
         defer { isPairing = false }
         do {
-            try await trustDevice(deviceId: device.id)
+            try await trustDevice(udid: device.udid)
             isPaired = true
         } catch {
             presentedError = PresentedError(

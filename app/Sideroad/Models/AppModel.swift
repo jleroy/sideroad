@@ -65,7 +65,7 @@ final class AppModel {
     private func handle(_ event: DeviceEvent) {
         switch event {
         case .connected(let device):
-            removeConnection(device.id)
+            removeConnection(device.connectionId)
             connections[device.udid, default: []].append(device)
         case .disconnected(let id):
             removeConnection(id)
@@ -81,7 +81,7 @@ final class AppModel {
 
     private func removeConnection(_ id: UInt32) {
         for (udid, devices) in connections {
-            let remaining = devices.filter { $0.id != id }
+            let remaining = devices.filter { $0.connectionId != id }
             connections[udid] = remaining.isEmpty ? nil : remaining
         }
     }
@@ -172,7 +172,7 @@ private final class DeviceEventForwarder: DeviceObserver {
         continuation.yield(.connected(device))
     }
 
-    func deviceDisconnected(id: UInt32) {
+    func deviceDisconnected(connectionId id: UInt32) {
         continuation.yield(.disconnected(id))
     }
 }

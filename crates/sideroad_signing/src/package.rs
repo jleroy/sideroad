@@ -30,6 +30,8 @@ pub enum Error {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackageInfo {
     pub name: String,
+    /// Name of the app's folder, such as `MyApp.app`.
+    pub file_name: String,
     pub identifier: String,
     pub version: String,
     /// The icon of the app, as a standard PNG.
@@ -80,6 +82,7 @@ impl Package {
                 .find_map(string)
                 .unwrap_or_default()
                 .to_owned(),
+            file_name: app_dir.trim_start_matches("Payload/").to_owned(),
             identifier: identifier.to_owned(),
             version: string("CFBundleShortVersionString")
                 .unwrap_or_default()
@@ -111,11 +114,28 @@ impl Package {
     }
 }
 
+/// How the files of a package are stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Compression {
+    /// Smaller, for packages to keep or share.
+    Deflated,
+    /// Faster to write and to read, for packages sent to a device.
+    Stored,
+}
+
 /// Writes `app` as a package at `path`.
-pub fn archive(app: &Bundle, path: &Path) -> Result<(), Error> {
+pub fn archive(
+    app: &Bundle,
+    path: &Path,
+    compression: Compression,
+) -> Result<(), Error> {
     let mut zip = zip::ZipWriter::new(File::create(path)?);
+    let method = match compression {
+        Compression::Deflated => zip::CompressionMethod::Deflated,
+        Compression::Stored => zip::CompressionMethod::Stored,
+    };
     let options = SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated)
+        .compression_method(method)
         .unix_permissions(0o755);
     let parent = app.path.parent().ok_or(Error::MissingApp)?;
     let name = app
@@ -267,6 +287,7 @@ mod tests {
         );
         let package = Package::open(&path).unwrap();
         assert_eq!(package.info.name, "SideStore");
+        assert_eq!(package.info.file_name, "S.app");
         assert_eq!(package.info.version, "1.0");
         assert_eq!(package.info.extension_count, 2);
         assert_eq!(package.info.app, Some(KnownApp::SideStore));
@@ -327,13 +348,26 @@ mod tests {
         std::os::unix::fs::symlink("data", app.path.join("Frameworks/link"))
             .unwrap();
 
-        let output = dir.path().join("out.ipa");
-        archive(&app, &output).unwrap();
-        let again = Package::open(&output).unwrap();
-        let app = again.extract(&dir.path().join("y")).unwrap();
-        let link = app.path.join("Frameworks/link");
-        assert_eq!(fs::read_link(&link).unwrap(), Path::new("data"));
-        assert_eq!(fs::read(link).unwrap(), b"data");
+        for (name, compression) in
+            [("d", Compression::Deflated), ("s", Compression::Stored)]
+        {
+            let output = dir.path().join(format!("{name}.ipa"));
+            archive(&app, &output, compression).unwrap();
+            let again = Package::open(&output).unwrap();
+            let app = again.extract(&dir.path().join(name)).unwrap();
+            let link = app.path.join("Frameworks/link");
+            assert_eq!(fs::read_link(&link).unwrap(), Path::new("data"));
+            assert_eq!(fs::read(link).unwrap(), b"data");
+            let method = ZipArchive::new(File::open(&output).unwrap())
+                .unwrap()
+                .by_name("Payload/A.app/Frameworks/data")
+                .unwrap()
+                .compression();
+            assert_eq!(
+                method == zip::CompressionMethod::Stored,
+                compression == Compression::Stored
+            );
+        }
     }
 
     #[test]

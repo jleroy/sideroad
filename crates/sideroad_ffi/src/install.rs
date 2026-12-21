@@ -5,9 +5,11 @@ use futures::channel::oneshot;
 use futures::future::{Either, select};
 
 use sideroad_developer::{Session, TeamId};
+use sideroad_device::install::{self as device_install, Progress};
+use sideroad_device::mac;
 use sideroad_signing::codesign::{self, Signature};
+use sideroad_signing::package::Compression;
 use sideroad_signing::{Bundle, KnownApp, SigningIdentity, registration};
-use sideroad_utils::Device;
 
 use crate::accounts::{self, AccountCredentials, Backend, SigningKeyStore};
 use crate::devices;
@@ -29,11 +31,34 @@ pub enum InstallStep {
     Finished,
 }
 
+/// Bytes of the app sent to the device so far.
+#[derive(Debug, Clone, Copy, uniffi::Record)]
+pub struct Transfer {
+    pub sent: u64,
+    pub total: u64,
+}
+
 /// Receives the progress of an installation, from a background thread.
 #[uniffi::export(with_foreign)]
 pub trait InstallProgress: Send + Sync {
-    /// `fraction` goes from 0 to 1.
-    fn update(&self, step: InstallStep, fraction: f64);
+    /// `fraction` goes from 0 to 1. `transfer` is set while sending.
+    fn update(
+        &self,
+        step: InstallStep,
+        fraction: f64,
+        transfer: Option<Transfer>,
+    );
+}
+
+/// The device to install the app on, or to register for it.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct TargetDevice {
+    pub udid: String,
+    /// Name under which Apple registers it, if it isn't yet.
+    pub name: String,
+    /// For this Mac: moves a Mac app of the same name to the Trash, at the
+    /// last moment. Else installing fails while it is there.
+    pub replace_mac_app: bool,
 }
 
 /// Cancels an installation until its last step: installing the app, which
@@ -126,7 +151,7 @@ impl Backend {
     /// Signs the package with the options, then installs it on the device or
     /// exports it.
     ///
-    /// `account` is required to sign with an Apple Account. `device_id` is
+    /// `account` is required to sign with an Apple Account. `device` is
     /// required to install, and to register the device with the account.
     ///
     /// Fails with [`SideroadError::Cancelled`] when `cancellation` is
@@ -136,12 +161,10 @@ impl Backend {
         package: Arc<AppPackage>,
         options: SigningOptions,
         account: Option<SigningAccount>,
-        device_id: Option<u32>,
+        device: Option<TargetDevice>,
         progress: Arc<dyn InstallProgress>,
         cancellation: Arc<InstallCancellation>,
     ) -> Result<InstallResult> {
-        let device = device_id.map(devices::device).transpose()?;
-
         runtime::spawn_blocking(move || async move {
             let cancelled = cancellation.cancelled();
             let work = install(
@@ -167,11 +190,11 @@ async fn install(
     package: &AppPackage,
     options: &SigningOptions,
     account: Option<SigningAccount>,
-    device: Option<Device>,
+    device: Option<TargetDevice>,
     progress: Arc<dyn InstallProgress>,
     cancellation: Arc<InstallCancellation>,
 ) -> Result<InstallResult> {
-    let report = |step, fraction| progress.update(step, fraction);
+    let report = |step, fraction| progress.update(step, fraction, None);
     let app = package.app();
 
     let bundle = match options.mode {
@@ -260,30 +283,51 @@ async fn install(
     match options.action {
         PackageAction::Install => {
             let device = device.ok_or(SideroadError::DeviceNotFound)?;
-
-            if device.is_mac {
+            if devices::is_this_mac(&device.udid) {
                 if !cancellation.lock() {
                     return Err(SideroadError::Cancelled);
                 }
                 report(InstallStep::Installing, 0.8);
-                sideroad_utils::install_app_mac(&bundle.path).await?;
+                let applications = std::path::Path::new(mac::APPLICATIONS);
+                mac::install(
+                    &bundle.path,
+                    applications,
+                    device.replace_mac_app,
+                )?;
             } else {
-                report(InstallStep::Sending, 0.5);
-                let progress = progress.clone();
-                let cancellation = cancellation.clone();
-                device
-                    .install_app(&bundle.path, move |percent: i32| {
-                        let progress = progress.clone();
-                        // The device installs the app: too late to cancel.
-                        cancellation.lock();
-                        async move {
-                            let fraction = 0.6
-                                + 0.4 * f64::from(percent.clamp(0, 100))
-                                    / 100.0;
-                            progress.update(InstallStep::Installing, fraction);
+                let device = devices::device(&device.udid).await?;
+                report(InstallStep::Sending, 0.45);
+                // Uncompressed: the device unpacks it faster.
+                let mut ipa = package.work_directory()?.join("Upload");
+                ipa.set_extension("ipa");
+                sideroad_signing::package::archive(
+                    &bundle,
+                    &ipa,
+                    Compression::Stored,
+                )?;
+                device_install::install(
+                    &device,
+                    &ipa,
+                    &bundle.identifier()?,
+                    |step| match step {
+                        Progress::Sending { sent, total } => {
+                            let part = sent as f64 / total.max(1) as f64;
+                            progress.update(
+                                InstallStep::Sending,
+                                0.5 + 0.3 * part,
+                                Some(Transfer { sent, total }),
+                            );
                         }
-                    })
-                    .await?;
+                        Progress::Installing { percent } => {
+                            // The device installs the app: too late to
+                            // cancel.
+                            cancellation.lock();
+                            let part = percent.min(100) as f64 / 100.0;
+                            report(InstallStep::Installing, 0.8 + 0.2 * part);
+                        }
+                    },
+                )
+                .await?;
             }
         }
         PackageAction::Export => {
@@ -295,7 +339,11 @@ async fn install(
             let name = package.package.path.file_stem().unwrap_or_default();
             let mut path = package.work_directory()?.join(name);
             path.set_extension("ipa");
-            sideroad_signing::package::archive(&bundle, &path)?;
+            sideroad_signing::package::archive(
+                &bundle,
+                &path,
+                Compression::Deflated,
+            )?;
             result.exported_path = Some(path.to_string_lossy().into_owned());
         }
     }
@@ -336,7 +384,7 @@ fn embed_certificate(
 async fn ensure_device(
     session: &Session,
     team_id: &str,
-    device: &Device,
+    device: &TargetDevice,
 ) -> Result<()> {
     let team = TeamId(team_id.to_owned());
     let devices = session.devices(&team).await?;

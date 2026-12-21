@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
+    @Environment(AccountsModel.self) private var accounts
 
     var body: some View {
         @Bindable var model = model
@@ -32,7 +33,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $model.isPairingPresented) {
             if let device = model.selectedDevice {
-                PairingSheet(device: device)
+                PairingSheet(device: device, records: accounts.secrets)
             }
         }
         .sheet(item: $model.deviceToTrust) { device in
