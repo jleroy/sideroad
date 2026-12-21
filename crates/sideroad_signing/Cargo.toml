@@ -19,7 +19,9 @@ zip.workspace = true
 tempfile = "3"
 ar = "0.9"
 tar = "0.4"
-liblzma = "0.4"
+# Built from source and linked into the static library: with pkg-config, it
+# would link the liblzma of Homebrew, which the app can't link to.
+liblzma = { version = "0.4", features = ["static"] }
 bzip2 = "0.6"
 zstd = "0.13"
 rsa = { version = "0.9", features = ["sha2"] }
