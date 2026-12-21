@@ -72,7 +72,7 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
   lines.
 - `///` docs on public items only. Comments explain Apple quirks and choices,
   never restate the code.
-- Tests inline (`#[cfg(test)] mod tests`), aiming at 100% coverage of the new
+- Tests inline (`#[cfg(test)] mod tests`), aiming at 100% coverage of the
   crates (`cargo llvm-cov`): network code is tested against fake local servers
   (`axum`), and gets examples reading credentials from environment variables.
 
@@ -127,23 +127,15 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
   the server doesn't know the identity, provision again.
 - Free teams: App IDs expire after 7 days, at most 3 apps installed per device.
 
-## Rewrite status
+## Crates
 
-The backend is rewritten in steps, each leaving the app working:
-
-0. Foundations: `app/` layout, `AGENTS.md`, system trust store.
-1. Accounts and settings stored by the app (Keychain); stateless FFI.
-2. `sideroad_auth`: remote Anisette client, GrandSlam sign-in, two-factor codes,
-   tokens.
-3. `sideroad_developer`: typed developer API client.
-4. `sideroad_signing`: bundle model, App ID and app group plan, signing, tweaks.
-5. `sideroad_device`: installation and pairing.
-6. Command-line mode in the app binary. ← current
-7. Removal of the old crates (`sideroad_utils`, `sideroad_store`,
-   `sideroad_gestalt`) and `apps/sideroad_cli`.
-
-Until then, the old crates keep their original Impactor style. New code follows
-this file.
+- `sideroad_auth`: remote Anisette client, GrandSlam sign-in, two-factor codes,
+  tokens.
+- `sideroad_developer`: typed developer API client.
+- `sideroad_signing`: bundle model, App ID and app group plan, signing, tweaks.
+- `sideroad_device`: devices through usbmuxd, installation, pairing.
+- `sideroad_ffi`: the stateless interface of the app (UniFFI), the only crate
+  that picks a runtime.
 
 ## Workflow
 

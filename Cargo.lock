@@ -2891,9 +2891,7 @@ checksum = "62e0021ea2c22aed41653bc7e1419abb2c97e038ff2c33d0e1309e49a97deec0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
- "futures-channel",
  "futures-core",
- "futures-util",
  "http",
  "http-body",
  "http-body-util",
@@ -3407,10 +3405,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sideroad_gestalt"
-version = "1.0.0"
-
-[[package]]
 name = "sideroad_signing"
 version = "1.0.0"
 dependencies = [
@@ -3439,19 +3433,6 @@ dependencies = [
  "x509-cert",
  "zip",
  "zstd",
-]
-
-[[package]]
-name = "sideroad_utils"
-version = "1.0.0"
-dependencies = [
- "futures",
- "idevice",
- "log",
- "plist",
- "thiserror",
- "tokio",
- "uuid",
 ]
 
 [[package]]

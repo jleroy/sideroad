@@ -1,8 +1,6 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-# Broken by the rewrite, removed at its last step.
-exclude = ["apps/sideroad_cli", "crates/sideroad_store"]
 
 [workspace.package]
 edition = "2024"
@@ -59,7 +57,6 @@ sha2 = "0.11"
 uuid = { version = "1.3", features = ["v4", "fast-rng", "macro-diagnostics"] }
 # Requests
 reqwest = { version = "0.13", default-features = false, features = [
-    "blocking",
     "json",
     "rustls",
     "gzip",
