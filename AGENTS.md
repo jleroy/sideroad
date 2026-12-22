@@ -125,7 +125,11 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
   or password, -20209 locked account, -21669 incorrect two-factor code; HTTP 503
   happens during the code check. Provisioning: -29003 refused. ADI error -45061:
   the server doesn't know the identity, provision again.
-- Free teams: App IDs expire after 7 days, at most 3 apps installed per device.
+- Free teams: at most 3 apps installed per device, and 10 App IDs created
+  every 7 days, deleted ones included. An App ID expires 7 days after its
+  last profile: installing an app again pushes back its expiration. Neither
+  API gives when an App ID was created; QH65B2 `listAppIds.action` gives
+  `availableQuantity`, how many more the team can create now.
 
 ## Crates
 

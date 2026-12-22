@@ -70,28 +70,56 @@
     "%@ %@" : {
       "shouldTranslate" : false
     },
+    "%lld App IDs registered, %lld available." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld App IDs registered, %2$lld available."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld identifiants d’app enregistrés, %#@available@."
+          },
+          "substitutions" : {
+            "available" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg disponible"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg disponibles"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg disponibles"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld App IDs registered." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld identifiants d’app enregistrés."
-          }
-        }
-      }
-    },
-    "%lld App IDs registered. The next one expires on %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld App IDs registered. The next one expires on %2$@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld identifiants d’app enregistrés. Le prochain expire le %2$@."
           }
         }
       }
@@ -132,22 +160,50 @@
         }
       }
     },
+    "1 App ID registered, %lld available." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 identifiant d’app enregistré, %#@available@."
+          },
+          "substitutions" : {
+            "available" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg disponible"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg disponibles"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg disponibles"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "1 App ID registered." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 identifiant d’app enregistré."
-          }
-        }
-      }
-    },
-    "1 App ID registered. It expires on %@." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 identifiant d’app enregistré. Il expire le %@."
           }
         }
       }
@@ -1042,12 +1098,12 @@
         }
       }
     },
-    "Free Apple Accounts can register up to 10 App IDs every 7 days. Deleting an App ID doesn’t free up space: it still counts until it expires, 7 days after it was registered." : {
+    "Free Apple Accounts can register up to 10 App IDs every 7 days. Deleting an App ID doesn’t free up space: it still counts for 7 days after it was registered. Installing an app again pushes back the expiration of its App ID." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les comptes Apple gratuits peuvent enregistrer jusqu’à 10 identifiants d’app tous les 7 jours. Supprimer un identifiant d’app ne libère pas de place : il compte jusqu’à son expiration, 7 jours après son enregistrement."
+            "value" : "Les comptes Apple gratuits peuvent enregistrer jusqu’à 10 identifiants d’app tous les 7 jours. Supprimer un identifiant d’app ne libère pas de place : il compte pendant 7 jours après son enregistrement. Réinstaller une app repousse l’expiration de son identifiant d’app."
           }
         }
       }
@@ -1208,6 +1264,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Interface"
+          }
+        }
+      }
+    },
+    "It expires on %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il expire le %@."
           }
         }
       }
