@@ -197,6 +197,14 @@ async fn install(
     let report = |step, fraction| progress.update(step, fraction, None);
     let app = package.app();
 
+    if options.mode == SigningMode::Unsigned
+        && options.action == PackageAction::Install
+    {
+        return Err(SideroadError::failed(
+            "An unsigned app can't be installed",
+        ));
+    }
+
     let bundle = match options.mode {
         SigningMode::AppleAccount => {
             report(InstallStep::CheckingAccount, 0.05);
@@ -268,6 +276,12 @@ async fn install(
             let bundle = prepare(package, options, None)?;
             report(InstallStep::Signing, 0.35);
             codesign::sign(&bundle, &Signature::AdHoc)?;
+            bundle
+        }
+        SigningMode::Unsigned => {
+            report(InstallStep::Extracting, 0.25);
+            let bundle = prepare(package, options, None)?;
+            codesign::unsign(&bundle)?;
             bundle
         }
         SigningMode::Unmodified => {

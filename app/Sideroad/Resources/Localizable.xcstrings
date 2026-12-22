@@ -378,6 +378,16 @@
         }
       }
     },
+    "An unsigned app can’t be installed. Choose another signing method to install it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une app non signée ne peut pas être installée. Choisissez une autre méthode de signature pour l’installer."
+          }
+        }
+      }
+    },
     "Anisette" : {
       "localizations" : {
         "fr" : {
@@ -454,6 +464,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les serveurs d’Apple sont temporairement indisponibles. Veuillez réessayer plus tard."
+          }
+        }
+      }
+    },
+    "Apply changes without signing the app, to sign it later with another tool." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appliquer des modifications sans signer l’app, pour la signer plus tard avec un autre outil."
+          }
+        }
+      }
+    },
+    "Apply the changes and save the app as an .ipa file, without signing it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appliquer les modifications et enregistrer l’app dans un fichier « .ipa », sans la signer"
           }
         }
       }
@@ -558,6 +588,16 @@
         }
       }
     },
+    "Change the app to export it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifiez l’app pour l’exporter."
+          }
+        }
+      }
+    },
     "Change the name, identifier, version and icon of the app" : {
       "localizations" : {
         "fr" : {
@@ -584,16 +624,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisissez une liste de propriétés qui contient un dictionnaire de droits."
-          }
-        }
-      }
-    },
-    "Choose a signing method to export the app" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez une méthode de signature pour exporter l’app"
           }
         }
       }
@@ -884,6 +914,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous n’avez pas reçu de code ?"
+          }
+        }
+      }
+    },
+    "Don’t Modify" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne pas modifier"
           }
         }
       }
@@ -1188,12 +1228,12 @@
         }
       }
     },
-    "Install the app on “%@” without signing it" : {
+    "Install the app on “%@” without changing it" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installer l’app sur « %@ » sans la signer"
+            "value" : "Installer l’app sur « %@ » sans la modifier"
           }
         }
       }
@@ -2293,6 +2333,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’app est en cours d’installation. Cette dernière étape ne peut pas être annulée."
+          }
+        }
+      }
+    },
+    "The app would be the same as its file. Choose another signing method to export it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app serait identique à son fichier. Choisissez une autre méthode de signature pour l’exporter."
           }
         }
       }
