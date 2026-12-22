@@ -4,6 +4,7 @@ use std::time::SystemTime;
 
 use sideroad_auth::grandslam::{self, Challenge, CodeMethod};
 use sideroad_auth::{Adsid, Anisette, GrandSlam, GsToken, Locale, SignIn};
+use sideroad_developer::app_ids::AppIdQuota;
 use sideroad_developer::teams::Team;
 use sideroad_developer::{AppIdId, CertificateId, Session, TeamId};
 use sideroad_signing::{SigningIdentity, identity};
@@ -193,8 +194,8 @@ pub(crate) async fn app_id_limit_reached(
     team_name: Option<String>,
 ) -> SideroadError {
     let team = TeamId(team_id.to_owned());
-    let next_expiration = match session.app_id_expirations(&team).await {
-        Ok(expirations) => expirations.into_values().min(),
+    let next_expiration = match session.app_id_quota(&team).await {
+        Ok(quota) => quota.expirations.into_values().min(),
         Err(e) => {
             log::warn!("Cannot list the App IDs: {e}");
             None
@@ -248,6 +249,16 @@ pub struct AppIdInfo {
     pub identifier: String,
     /// When Apple removes the App ID, for free accounts.
     pub expiration_date: Option<SystemTime>,
+}
+
+/// The App IDs registered by a team.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct AppIdList {
+    /// The next to expire first, then by name.
+    pub app_ids: Vec<AppIdInfo>,
+    /// How many more App IDs a free team can create now, if Apple says:
+    /// deleted ones still count for 7 days.
+    pub available: Option<u32>,
 }
 
 /// A device registered by a team, on which its apps can be installed.
@@ -395,26 +406,25 @@ impl Backend {
         .await
     }
 
-    /// Returns the App IDs registered by the team, the next to expire first,
-    /// then by name.
+    /// Returns the App IDs registered by the team, and how many more it can
+    /// create.
     pub async fn app_ids(
         self: Arc<Self>,
         account: AccountCredentials,
         team_id: String,
-    ) -> Result<Vec<AppIdInfo>> {
+    ) -> Result<AppIdList> {
         runtime::spawn(async move {
             let session = self.open_session(&account).await?;
             let team = TeamId(team_id);
-            let (app_ids, expirations) = futures::join!(
+            let (app_ids, quota) = futures::join!(
                 session.app_ids(&team),
-                session.app_id_expirations(&team)
+                session.app_id_quota(&team)
             );
-            let expirations = expirations.unwrap_or_else(|e| {
-                log::warn!(
-                    "Cannot get the expiration dates of the App IDs: {e}"
-                );
-                HashMap::new()
+            let quota = quota.unwrap_or_else(|e| {
+                log::warn!("Cannot get the quota of the App IDs: {e}");
+                AppIdQuota::default()
             });
+            let expirations = quota.expirations;
             let mut app_ids: Vec<_> = app_ids?
                 .into_iter()
                 .map(|a| AppIdInfo {
@@ -424,7 +434,7 @@ impl Backend {
                     identifier: a.identifier,
                 })
                 .collect();
-            // The next to expire first: it frees up a place for free accounts.
+            // The next to expire first.
             app_ids.sort_by(|a, b| {
                 match (a.expiration_date, b.expiration_date) {
                     (Some(a_date), Some(b_date)) if a_date != b_date => {
@@ -435,7 +445,10 @@ impl Backend {
                     _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
                 }
             });
-            Ok(app_ids)
+            Ok(AppIdList {
+                app_ids,
+                available: quota.available,
+            })
         })
         .await
     }

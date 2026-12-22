@@ -12,6 +12,17 @@ use crate::{AppGroupId, AppIdId, Error, Session, TeamId};
 /// Capability that assigns the app groups of an App ID.
 const APP_GROUPS: &str = "APP_GROUPS";
 
+/// The App IDs of a free team, which can create 10 of them every 7 days.
+/// Deleted ones still count. Each one expires 7 days after its last
+/// profile, so dates tell nothing about when it was created.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AppIdQuota {
+    /// When each App ID expires, by bundle identifier.
+    pub expirations: HashMap<String, SystemTime>,
+    /// How many more App IDs the team can create now, if Apple says.
+    pub available: Option<u32>,
+}
+
 /// An App ID of the team.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppId {
@@ -60,6 +71,7 @@ pub(crate) fn letters_only(name: &str) -> String {
 #[serde(rename_all = "camelCase")]
 struct Qh65b2AppIds {
     app_ids: Vec<Qh65b2AppId>,
+    available_quantity: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -176,21 +188,25 @@ impl Session {
         self.update(&format!("bundleIds/{}", app_id.id), data).await
     }
 
-    /// When the App IDs of a free team expire, by bundle identifier: only
-    /// QH65B2 gives these dates.
-    pub async fn app_id_expirations(
+    /// What QH65B2 alone tells about the App IDs of a free team: when they
+    /// expire, and how many more it can register.
+    pub async fn app_id_quota(
         &self,
         team: &TeamId,
-    ) -> Result<HashMap<String, SystemTime>, Error> {
+    ) -> Result<AppIdQuota, Error> {
         let app_ids: Qh65b2AppIds =
             self.qh65b2("ios/listAppIds.action", Some(team)).await?;
-        Ok(app_ids
+        let expirations = app_ids
             .app_ids
             .into_iter()
             .filter_map(|app_id| {
                 Some((app_id.identifier, app_id.expiration_date?.into()))
             })
-            .collect())
+            .collect();
+        Ok(AppIdQuota {
+            expirations,
+            available: app_ids.available_quantity,
+        })
     }
 }
 
@@ -292,12 +308,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn reads_the_expiration_dates() {
+    async fn reads_the_quota() {
         let server = FakeDeveloper::start().await;
-        let expirations =
-            server.session().app_id_expirations(&server.team()).await;
-        let expirations = expirations.unwrap();
-        assert_eq!(expirations.len(), 1);
-        assert!(expirations.contains_key("com.example.expiring"));
+        let quota = server.session().app_id_quota(&server.team()).await;
+        let quota = quota.unwrap();
+        assert_eq!(quota.expirations.len(), 1);
+        assert!(quota.expirations.contains_key("com.example.expiring"));
+        assert_eq!(quota.available, Some(3));
     }
 }

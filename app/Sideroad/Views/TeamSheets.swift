@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// App IDs registered by a team, which free accounts can only register 10
-/// of every 7 days.
+/// App IDs registered by a team, which free accounts can only create 10 of
+/// every 7 days.
 struct AppIDsSheet: View {
     let model: AccountsModel
     let account: Account
@@ -15,17 +15,17 @@ struct AppIDsSheet: View {
             model: model,
             title: "App IDs of “\(team.name)”",
             message: team.isFree
-                ? "Free Apple Accounts can register up to 10 App IDs every 7 days. Deleting an App ID doesn’t free up space: it still counts until it expires, 7 days after it was registered."
+                ? "Free Apple Accounts can register up to 10 App IDs every 7 days. Deleting an App ID doesn’t free up space: it still counts for 7 days after it was registered. Installing an app again pushes back the expiration of its App ID."
                 : "Identifiers registered for the apps signed with this team.",
             summary: summary(of: model.appIDs[key]),
-            rowCount: model.appIDs[key]?.count,
+            rowCount: model.appIDs[key]?.appIds.count,
             loadingFailed: model.loadingFailed(.appIDs, key: key)
         ) {
             RefreshButton("Refresh App IDs", isLoading: model.loadingAppIDs.contains(key)) {
                 await model.loadAppIDs(of: team, account: account, reload: true)
             }
         } content: {
-            if let appIDs = model.appIDs[key] {
+            if let appIDs = model.appIDs[key]?.appIds {
                 ForEach(appIDs, id: \.id) { appID in
                     LabeledContent {
                         CopyButton("Copy Bundle Identifier", value: appID.identifier)
@@ -67,19 +67,29 @@ struct AppIDsSheet: View {
         }
     }
 
-    /// Number of App IDs, and when the next one expires.
-    private func summary(of appIDs: [AppIdInfo]?) -> Text? {
-        guard let appIDs, !appIDs.isEmpty else { return nil }
-        let count = appIDs.count
-        guard let next = appIDs.compactMap(\.expirationDate).min() else {
-            return count == 1
-                ? Text("1 App ID registered.")
-                : Text("\(count) App IDs registered.")
+    /// Number of App IDs, how many more Apple allows, and when the next one
+    /// expires.
+    private func summary(of list: AppIdList?) -> Text? {
+        guard let list, !list.appIds.isEmpty else { return nil }
+        let count = list.appIds.count
+        let registered = switch (count, list.available.map(Int.init)) {
+        case (1, nil):
+            String(localized: "1 App ID registered.")
+        case (_, nil):
+            String(localized: "\(count) App IDs registered.")
+        case (1, let available?):
+            String(localized: "1 App ID registered, \(available) available.")
+        case (_, let available?):
+            String(localized: "\(count) App IDs registered, \(available) available.")
+        }
+        guard let next = list.appIds.compactMap(\.expirationDate).min() else {
+            return Text(verbatim: registered)
         }
         let date = next.formatted(date: .abbreviated, time: .shortened)
-        return count == 1
-            ? Text("1 App ID registered. It expires on \(date).")
-            : Text("\(count) App IDs registered. The next one expires on \(date).")
+        let expires = count == 1
+            ? String(localized: "It expires on \(date).")
+            : String(localized: "The next one expires on \(date).")
+        return Text(verbatim: registered + " " + expires)
     }
 
     private func details(of appID: AppIdInfo) -> String {

@@ -82,11 +82,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let free = if team.is_free { "free" } else { "paid" };
         println!("Team ({}, {free}):", team.kind);
         let app_ids = session.app_ids(&team.id).await?;
-        let expirations = session.app_id_expirations(&team.id).await?;
+        let quota = session.app_id_quota(&team.id).await?;
         println!(
-            "  {} App IDs, {} expiring",
+            "  {} App IDs, {} expiring, {:?} available",
             app_ids.len(),
-            expirations.len()
+            quota.expirations.len(),
+            quota.available
         );
         let devices = session.devices(&team.id).await?;
         let expirations = session.device_expirations(&team.id).await?;

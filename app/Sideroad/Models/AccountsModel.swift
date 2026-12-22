@@ -280,7 +280,7 @@ final class AccountsModel {
     }
 
     /// App IDs of each team, by `teamKey`; `nil` until loaded.
-    private(set) var appIDs: [String: [AppIdInfo]] = [:]
+    private(set) var appIDs: [String: AppIdList] = [:]
     private(set) var loadingAppIDs: Set<String> = []
 
     /// Key of a team in `appIDs` and `devices`.
@@ -329,6 +329,24 @@ final class AccountsModel {
         }
         loadingAppIDs.remove(key)
         await loadAppIDs(of: team, account: account, reload: true)
+    }
+
+    /// Reloads the App IDs, devices and certificates of the team that are
+    /// loaded: signing an app may have registered new ones.
+    func reloadLists(of choice: TeamChoice) async {
+        guard let account = account(of: choice),
+              let team = account.teams.first(where: { $0.id == choice.teamID })
+        else { return }
+        let key = teamKey(team, of: account)
+        if appIDs[key] != nil {
+            await loadAppIDs(of: team, account: account, reload: true)
+        }
+        if devices[key] != nil {
+            await loadDevices(of: team, account: account, reload: true)
+        }
+        if certificates[key] != nil {
+            await loadCertificates(of: team, account: account, reload: true)
+        }
     }
 
     // MARK: Devices

@@ -211,8 +211,8 @@ final class SigningSession {
         }
 
         let backend = accounts.backend
-        let signingAccount = accounts.signingTeam(chosen: team)
-            .flatMap { accounts.account(of: $0) }
+        let signingTeam = accounts.signingTeam(chosen: team)
+        let signingAccount = signingTeam.flatMap { accounts.account(of: $0) }
 
         Task {
             defer { continuation.finish() }
@@ -242,6 +242,9 @@ final class SigningSession {
                     error: error,
                     account: signingAccount
                 )
+            }
+            if let signingTeam {
+                await accounts.reloadLists(of: signingTeam)
             }
         }
     }

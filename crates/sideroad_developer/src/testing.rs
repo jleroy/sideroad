@@ -346,7 +346,10 @@ async fn qh65b2(
         )]),
         "ios/listAppIds.action" => {
             assert_eq!(request["teamId"].as_string(), Some(TEAM));
-            dict([("appIds", expirations("identifier", "com.example"))])
+            dict([
+                ("appIds", expirations("identifier", "com.example")),
+                ("availableQuantity", Plist::Integer(3.into())),
+            ])
         }
         "ios/listDevices.action" => {
             dict([("devices", expirations("deviceNumber", "00008030"))])
