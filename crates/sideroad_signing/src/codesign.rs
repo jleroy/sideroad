@@ -17,6 +17,8 @@ pub enum Error {
     Entitlements(#[from] entitlements::Error),
     #[error("The app couldn't be signed")]
     Signature(#[from] CodeSignError),
+    #[error("The signature of the app couldn't be removed")]
+    Removal(#[source] std::io::Error),
 }
 
 /// How an app is signed.
@@ -98,6 +100,35 @@ pub fn sign(app: &Bundle, signature: &Signature<'_>) -> Result<(), Error> {
     };
     let mut bundle = apple_codesign_quick::Bundle::open(&app.path)?;
     BundleSigner { identity, bundles }.sign(&mut bundle)?;
+    Ok(())
+}
+
+/// Removes the signature files of `app` and of everything in it: their
+/// profiles and `_CodeSignature` folders. The signatures in the
+/// executables stay, invalid once the app is changed: signing again
+/// replaces them.
+pub fn unsign(app: &Bundle) -> Result<(), Error> {
+    remove_signature_files(&app.path).map_err(Error::Removal)
+}
+
+fn remove_signature_files(dir: &Path) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        // Links are left as they are: they could lead out of the app.
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            if entry.file_name() == "_CodeSignature" {
+                std::fs::remove_dir_all(&path)?;
+            } else {
+                remove_signature_files(&path)?;
+            }
+        } else if kind.is_file()
+            && entry.file_name() == "embedded.mobileprovision"
+        {
+            std::fs::remove_file(&path)?;
+        }
+    }
     Ok(())
 }
 
@@ -280,6 +311,27 @@ mod tests {
         let entitlements = read(&extension, "S").unwrap();
         assert!(entitlements.contains_key("keychain-access-groups"));
         assert!(!app.path.join("embedded.mobileprovision").exists());
+    }
+
+    #[test]
+    fn removes_the_signature_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = example(dir.path());
+        sign(&app, &Signature::AdHoc).unwrap();
+        let extension = app.path.join("PlugIns/S.appex");
+        for bundle in [&app.path, &extension] {
+            fs::write(bundle.join("embedded.mobileprovision"), b"").unwrap();
+        }
+        let framework = app.path.join("Frameworks/F.framework");
+        assert!(framework.join("_CodeSignature").exists());
+        unsign(&app).unwrap();
+        for bundle in [&app.path, &extension, &framework] {
+            assert!(!bundle.join("_CodeSignature").exists());
+            assert!(!bundle.join("embedded.mobileprovision").exists());
+        }
+        assert!(app.path.join("Example").exists());
+        fs::remove_dir_all(&app.path).unwrap();
+        assert!(matches!(unsign(&app), Err(Error::Removal(_))));
     }
 
     #[test]

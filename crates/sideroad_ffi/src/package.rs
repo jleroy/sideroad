@@ -112,6 +112,9 @@ pub enum SigningMode {
     AppleAccount,
     /// Ad hoc, for jailbroken devices with AppSync Unified.
     AdHoc,
+    /// Changed but not signed, to be signed by another tool: exported
+    /// only.
+    Unsigned,
     /// Not modified nor signed again.
     Unmodified,
 }

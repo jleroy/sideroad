@@ -180,7 +180,7 @@ final class SigningSession {
     private var exportFileName: String {
         let identifier = options.bundleIdentifier ?? opened.info.bundleIdentifier
         let version = options.version ?? opened.info.version
-        let signature = options.mode == .unmodified ? "unsigned" : "signed"
+        let signature = options.mode == .unsigned ? "unsigned" : "signed"
         let base = version.isEmpty ? identifier : "\(identifier)_\(version)"
         return "\(base).\(signature).ipa"
     }

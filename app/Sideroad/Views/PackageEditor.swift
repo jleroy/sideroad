@@ -130,16 +130,18 @@ private struct StatusBar: View {
                         accounts: accounts
                     )
                 }
-                // Unmodified, the app would be the same as the opened file.
-                .disabled(session.options.mode == .unmodified || needsTeam)
+                .keyboardShortcut(exportsOnly ? .defaultAction : nil)
+                // Unmodified, or unsigned without changes, the app would be
+                // the same as the opened file.
+                .disabled(session.options.mode == .unmodified || (exportsOnly && !hasChanges) || needsTeam)
                 .help(exportHelp)
                 Button("Install") {
                     if let device = model.selectedDevice {
                         session.install(on: device, accounts: accounts)
                     }
                 }
-                .keyboardShortcut(.defaultAction)
-                .disabled(model.selectedDevice == nil || isAdHocOnMac || needsTeam)
+                .keyboardShortcut(exportsOnly ? nil : .defaultAction)
+                .disabled(model.selectedDevice == nil || exportsOnly || isAdHocOnMac || needsTeam)
                 .help(installHelp)
             }
         }
@@ -180,6 +182,21 @@ private struct ResultLabel<Actions: View>: View {
 }
 
 private extension StatusBar {
+    /// An unsigned app can't be installed.
+    var exportsOnly: Bool {
+        session.options.mode == .unsigned
+    }
+
+    /// Whether the user changed the app, not only how it is signed.
+    var hasChanges: Bool {
+        let options = session.options
+        let texts = [options.name, options.bundleIdentifier, options.version, options.iconPath]
+        return texts.contains { !($0?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) }
+            || options.forceFileSharing || options.forceGameMode
+            || options.forceProMotion || options.forceLiquidGlass
+            || !options.tweaks.isEmpty
+    }
+
     /// Macs only open the iOS apps whose signature goes back to Apple.
     var isAdHocOnMac: Bool {
         session.options.mode == .adHoc && model.selectedDevice?.kind == .mac
@@ -192,6 +209,9 @@ private extension StatusBar {
     }
 
     var installHelp: String {
+        if exportsOnly {
+            return String(localized: "An unsigned app can’t be installed. Choose another signing method to install it.")
+        }
         if needsTeam {
             return String(localized: "Choose a team to sign the app")
         }
@@ -200,20 +220,25 @@ private extension StatusBar {
         }
         return model.selectedDevice.map {
             if session.options.mode == .unmodified {
-                return String(localized: "Install the app on “\($0.displayName)” without signing it")
+                return String(localized: "Install the app on “\($0.displayName)” without changing it")
             }
             return String(localized: "Sign the app and install it on “\($0.displayName)”")
         } ?? ""
     }
 
-    var exportHelp: LocalizedStringKey {
+    var exportHelp: String {
         if session.options.mode == .unmodified {
-            return "Choose a signing method to export the app"
+            return String(localized: "The app would be the same as its file. Choose another signing method to export it.")
+        }
+        if exportsOnly {
+            return hasChanges
+                ? String(localized: "Apply the changes and save the app as an .ipa file, without signing it")
+                : String(localized: "Change the app to export it.")
         }
         if needsTeam {
-            return "Choose a team to sign the app"
+            return String(localized: "Choose a team to sign the app")
         }
-        return "Sign the app and save it as an .ipa file"
+        return String(localized: "Sign the app and save it as an .ipa file")
     }
 }
 
@@ -246,7 +271,10 @@ private struct SigningForm: View {
                 Picker(selection: $session.options.mode) {
                     Text("Apple Account").tag(SigningMode.appleAccount)
                     Text("Ad Hoc").tag(SigningMode.adHoc)
-                    Text("Don’t Sign").tag(SigningMode.unmodified)
+                    Divider()
+                    Text("Don’t Sign").tag(SigningMode.unsigned)
+                    Divider()
+                    Text("Don’t Modify").tag(SigningMode.unmodified)
                 } label: {
                     Text("Method")
                     Text(session.options.mode.explanation)
@@ -452,6 +480,8 @@ private extension SigningMode {
             "Sign with the development certificate of your Apple Account. Apps signed with a free account expire after 7 days."
         case .adHoc:
             "Sign without a certificate, for jailbroken devices."
+        case .unsigned:
+            "Apply changes without signing the app, to sign it later with another tool."
         case .unmodified:
             "Install the app as it is, without changing or signing it again."
         }

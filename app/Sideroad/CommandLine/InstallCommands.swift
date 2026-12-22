@@ -20,6 +20,9 @@ struct InstallCommand: AsyncParsableCommand {
 
     func validate() throws {
         try signing.validate()
+        if signing.method == .unsigned {
+            throw ValidationError("The unsigned method only exports the app. Choose another signing method to install it.")
+        }
     }
 
     @MainActor
@@ -67,16 +70,16 @@ struct InstallCommand: AsyncParsableCommand {
 struct ExportCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "export",
-        abstract: "Sign an app and save it as an .ipa file."
+        abstract: "Sign an app, or only change it, and save it as an .ipa file."
     )
 
     @Argument(help: "The .ipa or .tipa file of the app.")
     var package: String
 
-    @Option(name: .shortAndLong, help: "Where to save the signed app.")
+    @Option(name: .shortAndLong, help: "Where to save the app.")
     var output: String
 
-    @Option(help: "UDID of a device to register in the team, so that the app can be installed on it later.")
+    @Option(help: "UDID of a device to register in the team, so that the app can be installed on it later (apple-account only).")
     var device: String?
 
     @OptionGroup var signing: SigningArguments
@@ -84,7 +87,13 @@ struct ExportCommand: AsyncParsableCommand {
     func validate() throws {
         try signing.validate()
         if signing.method == .unmodified {
-            throw ValidationError("Choose a signing method to export the app: the app would be the same as its file.")
+            throw ValidationError("The app would be the same as its file. Choose another signing method to export it.")
+        }
+        if signing.method == .unsigned, !signing.hasChanges {
+            throw ValidationError("Without changes, the app would be the same as its file. Change it with --name, --bundle-id, --version, --icon, --force or --tweak.")
+        }
+        if device != nil, signing.method != .appleAccount {
+            throw ValidationError("--device only applies to the apple-account method.")
         }
     }
 
@@ -128,12 +137,14 @@ struct SigningArguments: ParsableArguments {
     enum Method: String, CaseIterable, ExpressibleByArgument {
         case appleAccount = "apple-account"
         case adHoc = "ad-hoc"
+        case unsigned
         case unmodified
 
         var mode: SigningMode {
             switch self {
             case .appleAccount: .appleAccount
             case .adHoc: .adHoc
+            case .unsigned: .unsigned
             case .unmodified: .unmodified
             }
         }
@@ -195,11 +206,15 @@ struct SigningArguments: ParsableArguments {
         if entitlements != nil, registerAppExtensions {
             throw ValidationError("--entitlements doesn't apply with --register-app-extensions.")
         }
-        let changes = name != nil || bundleIdentifier != nil || version != nil
-            || icon != nil || !features.isEmpty || !tweaks.isEmpty
-        if method == .unmodified, changes {
+        if method == .unmodified, hasChanges {
             throw ValidationError("The unmodified method installs the app as it is: it can't be changed.")
         }
+    }
+
+    /// Whether the app is changed, not only signed.
+    var hasChanges: Bool {
+        name != nil || bundleIdentifier != nil || version != nil
+            || icon != nil || !features.isEmpty || !tweaks.isEmpty
     }
 
     /// The options of the app, as chosen in the editor of the app.
