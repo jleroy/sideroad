@@ -110,6 +110,20 @@ struct PresentedError: Identifiable {
             return String(localized: "The device didn’t trust this Mac. Please disconnect and reconnect the cable, then try again.")
         case .DeviceLocked:
             return String(localized: "The device is locked. Please unlock it, then try again.")
+        case .NoProfile:
+            return String(localized: "Import a provisioning profile in the settings first.")
+        case .CertificatePasswordRequired:
+            return String(localized: "The certificate needs a password.")
+        case .IncorrectCertificatePassword:
+            return String(localized: "The certificate password is incorrect.")
+        case .ProfileMismatch:
+            return String(localized: "The provisioning profile doesn’t match this certificate.")
+        case .ProfileExpired:
+            return String(localized: "The provisioning profile has expired.")
+        case .CertificateExpired:
+            return String(localized: "The certificate has expired.")
+        case .DeviceNotInProfile:
+            return String(localized: "The provisioning profile doesn’t include this device.")
         case .PairingUnsupported:
             return String(localized: "Pairing files need iOS 17.4 or later.")
         case .PairingFileNotTaken:

@@ -110,6 +110,9 @@ pub async fn open_package(path: String) -> Result<Arc<AppPackage>> {
 pub enum SigningMode {
     /// With the development certificate of the selected Apple Account.
     AppleAccount,
+    /// With an imported provisioning profile and the private key of its
+    /// certificate.
+    Profile,
     /// Ad hoc, for jailbroken devices with AppSync Unified.
     AdHoc,
     /// Changed but not signed, to be signed by another tool: exported
@@ -139,7 +142,7 @@ pub struct SigningOptions {
     /// Path to a new icon image.
     pub icon_path: Option<String>,
     /// Path to an entitlements plist, added to those of the profile (only
-    /// without `register_app_extensions`).
+    /// with an Apple Account, without `register_app_extensions`).
     pub entitlements_path: Option<String>,
     /// Paths to the tweaks to inject (`.deb`, `.dylib`, `.framework`,
     /// `.bundle`, `.appex`).
@@ -148,7 +151,8 @@ pub struct SigningOptions {
     pub force_game_mode: bool,
     pub force_pro_motion: bool,
     pub force_liquid_glass: bool,
-    /// Registers the app extensions and embedded apps, not only the main app.
+    /// Registers the app extensions and embedded apps, not only the main
+    /// app, with an Apple Account.
     pub register_app_extensions: bool,
     pub mode: SigningMode,
     pub action: PackageAction,

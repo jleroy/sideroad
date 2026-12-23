@@ -386,7 +386,7 @@ private struct TeamListSheet<Accessory: View, Content: View>: View {
 }
 
 /// Icon button that copies a value to the pasteboard.
-private struct CopyButton: View {
+struct CopyButton: View {
     let title: LocalizedStringKey
     let value: String
 

@@ -134,6 +134,16 @@
         }
       }
     },
+    "%lld devices" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld appareils"
+          }
+        }
+      }
+    },
     "%lld devices registered." : {
       "localizations" : {
         "fr" : {
@@ -214,6 +224,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 certificat."
+          }
+        }
+      }
+    },
+    "1 device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 appareil"
           }
         }
       }
@@ -358,12 +378,42 @@
         }
       }
     },
+    "All apps" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les apps"
+          }
+        }
+      }
+    },
+    "All devices" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les appareils"
+          }
+        }
+      }
+    },
     "Allow refresh rates up to 120 Hz on compatible iPhone models." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Autoriser des fréquences d’actualisation jusqu’à 120 Hz sur les modèles d’iPhone compatibles."
+          }
+        }
+      }
+    },
+    "Allowed Devices" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils autorisés"
           }
         }
       }
@@ -394,6 +444,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anisette"
+          }
+        }
+      }
+    },
+    "App ID" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifiant d’app"
           }
         }
       }
@@ -498,6 +558,16 @@
         }
       }
     },
+    "Apps already installed with this profile keep working until it expires." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les apps déjà installées avec ce profil continuent de fonctionner jusqu’à son expiration."
+          }
+        }
+      }
+    },
     "Apps installed without signing can’t be modified." : {
       "localizations" : {
         "fr" : {
@@ -554,6 +624,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annulation…"
+          }
+        }
+      }
+    },
+    "Certificate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certificat"
           }
         }
       }
@@ -618,12 +698,42 @@
         }
       }
     },
+    "Choose a Profile" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un profil"
+          }
+        }
+      }
+    },
     "Choose a property list that contains a dictionary of entitlements." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisissez une liste de propriétés qui contient un dictionnaire de droits."
+          }
+        }
+      }
+    },
+    "Choose a provisioning profile (.mobileprovision) and the certificate file (.p12) of its private key." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un profil de provisionnement (« .mobileprovision ») et le fichier de certificat (« .p12 ») de sa clé privée."
+          }
+        }
+      }
+    },
+    "Choose a provisioning profile to sign the app" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un profil de provisionnement pour signer l’app"
           }
         }
       }
@@ -1048,6 +1158,16 @@
         }
       }
     },
+    "Expires" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expiration"
+          }
+        }
+      }
+    },
     "Expires %@" : {
       "localizations" : {
         "fr" : {
@@ -1204,6 +1324,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si votre adresse e-mail et votre mot de passe sont corrects, réinitialisez les données Anisette dans Réglages > Avancé, puis réessayez."
+          }
+        }
+      }
+    },
+    "Import" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer"
+          }
+        }
+      }
+    },
+    "Import a Profile…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer un profil…"
+          }
+        }
+      }
+    },
+    "Import a Provisioning Profile" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer un profil de provisionnement"
+          }
+        }
+      }
+    },
+    "Import a provisioning profile in the settings first." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importez d’abord un profil de provisionnement dans les réglages."
+          }
+        }
+      }
+    },
+    "Import a provisioning profile that allows this device to sign apps." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importez un profil de provisionnement qui autorise cet appareil pour signer des apps."
+          }
+        }
+      }
+    },
+    "Import Profile" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer un profil"
+          }
+        }
+      }
+    },
+    "Import Profile…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer un profil…"
+          }
+        }
+      }
+    },
+    "Import provisioning profiles and their certificates from a third-party developer account to sign your apps." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importez des profils de provisionnement et leurs certificats d’un compte développeur tiers pour signer vos apps."
           }
         }
       }
@@ -1488,6 +1688,26 @@
         }
       }
     },
+    "No Profile" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun profil"
+          }
+        }
+      }
+    },
+    "No Profiles" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun profil"
+          }
+        }
+      }
+    },
     "No Teams" : {
       "localizations" : {
         "fr" : {
@@ -1522,6 +1742,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune"
+          }
+        }
+      }
+    },
+    "None (Profile)" : {
+      "comment" : "No provisioning profile to sign with.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "None"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun"
           }
         }
       }
@@ -1664,12 +1902,42 @@
         }
       }
     },
+    "Profile" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil"
+          }
+        }
+      }
+    },
+    "Profiles" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profils"
+          }
+        }
+      }
+    },
     "ProMotion" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ProMotion"
+          }
+        }
+      }
+    },
+    "Provisioning Profile" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil de provisionnement"
           }
         }
       }
@@ -1770,6 +2038,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer le compte"
+          }
+        }
+      }
+    },
+    "Remove Profile" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le profil"
           }
         }
       }
@@ -2137,6 +2415,16 @@
         }
       }
     },
+    "Sign with a provisioning profile (certificate), imported in the settings. The app can only be installed on the devices allowed by the profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signer avec un profil de provisionnement (certificat), importé dans les réglages. L’app ne peut être installée que sur les appareils autorisés par le profil."
+          }
+        }
+      }
+    },
     "Sign with the development certificate of your Apple Account. Apps signed with a free account expire after 7 days." : {
       "localizations" : {
         "fr" : {
@@ -2297,6 +2585,16 @@
         }
       }
     },
+    "The app groups of the app are replaced by those of the provisioning profile: their data will be shared with the other apps signed with this certificate installed on “%@”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les groupes d’apps de l’app sont remplacés par ceux du profil de provisionnement : leurs données seront partagées avec les autres apps signées avec ce certificat installées sur « %@ »."
+          }
+        }
+      }
+    },
     "The App ID “%@” could not be deleted." : {
       "localizations" : {
         "fr" : {
@@ -2383,6 +2681,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le certificat n’a pas pu être révoqué."
+          }
+        }
+      }
+    },
+    "The certificate has expired." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat a expiré."
+          }
+        }
+      }
+    },
+    "The certificate needs a password." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le certificat nécessite un mot de passe."
+          }
+        }
+      }
+    },
+    "The certificate password is incorrect." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mot de passe du certificat est incorrect."
           }
         }
       }
@@ -2533,6 +2861,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le mot de passe est incorrect."
+          }
+        }
+      }
+    },
+    "The private key of this provisioning profile is missing. Remove the profile, then import it again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La clé privée de ce profil de provisionnement est introuvable. Veuillez supprimer le profil puis l’importer à nouveau."
+          }
+        }
+      }
+    },
+    "The provisioning profile could not be imported." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le profil de provisionnement n’a pas pu être importé."
+          }
+        }
+      }
+    },
+    "The provisioning profile could not be removed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le profil de provisionnement n’a pas pu être supprimé."
+          }
+        }
+      }
+    },
+    "The provisioning profile doesn’t allow these entitlements, they will be removed:" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le profil de provisionnement n’autorise pas ces droits, ils seront retirés :"
+          }
+        }
+      }
+    },
+    "The provisioning profile doesn’t include this device." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le profil de provisionnement n’inclut pas cet appareil."
+          }
+        }
+      }
+    },
+    "The provisioning profile doesn’t match this certificate." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le profil de provisionnement ne correspond pas à ce certificat."
+          }
+        }
+      }
+    },
+    "The provisioning profile has expired." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le profil de provisionnement a expiré."
           }
         }
       }
@@ -2725,6 +3123,16 @@
         }
       }
     },
+    "This provisioning profile already exists." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce profil de provisionnement existe déjà."
+          }
+        }
+      }
+    },
     "Trust This Mac on “%@”" : {
       "localizations" : {
         "fr" : {
@@ -2801,6 +3209,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Utiliser l’icône d’origine"
+          }
+        }
+      }
+    },
+    "UUID" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UUID"
           }
         }
       }

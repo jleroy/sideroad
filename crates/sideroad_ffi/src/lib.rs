@@ -11,6 +11,7 @@ mod error;
 mod install;
 mod package;
 mod pairing;
+mod profiles;
 mod runtime;
 
 pub use error::SideroadError;

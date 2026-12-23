@@ -38,11 +38,20 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
   The app passes everything a call needs (account identifier and token, team ID,
   options).
 - The app owns the state: accounts and settings in `UserDefaults`, caches in
-  memory, and secrets in one Keychain item (service `fr.harrycow.Sideroad`,
-  account `secrets`): a JSON with the Anisette identity of this Mac, the
-  GrandSlam token of each account and its signing keys by team, and the
-  remote pairing record of each device by UDID. The app is signed ad hoc, so
+  memory, imported provisioning profiles in
+  `~/Library/Application Support/Sideroad/Provisioning Profiles/<UUID>/`
+  (`profile.mobileprovision`), and secrets in one Keychain item (service
+  `fr.harrycow.Sideroad`, account `secrets`): a JSON with the Anisette
+  identity of this Mac, the GrandSlam token of each account and its signing
+  keys by team, the remote pairing record of each device by UDID, and the
+  private key of each imported profile by UUID. The app is signed ad hoc, so
   macOS asks again for access to the item after each build.
+- Sideroad only adds to an app what signing needs, and the tweaks chosen:
+  anything else, such as a pairing file, only when the user asks for it.
+- An app signed with an imported profile keeps those of its entitlements
+  that the profile allows, not all those of the profile: a profile often
+  allows much more, such as the keychain of every app of its team. Its app
+  groups are replaced by those of the profile.
 - One binary: the app also works as a command-line tool when launched through
   its `sideroad` link, or with a first argument that doesn't start with a dash
   (the system passes its own, such as `-NSDocumentRevisionsDebugMode`). It uses
@@ -90,8 +99,8 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
   only, like the help that swift-argument-parser writes: it forces English at
   launch, and its own texts are plain strings, outside the String Catalog. Its
   options and rules follow the editor of the app: `--device` is always a UDID,
-  even for this Mac, and `--account` and `--team` are always required to sign
-  with an Apple Account.
+  even for this Mac, `--account` and `--team` are always required to sign
+  with an Apple Account, and `--profile` with a provisioning profile.
 
 ## UI text
 

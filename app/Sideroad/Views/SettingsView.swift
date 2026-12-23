@@ -1,9 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// Settings window: general settings, Apple Accounts, and advanced settings.
+/// Settings window: general settings, Apple Accounts, imported provisioning
+/// profiles, and advanced settings.
 struct SettingsView: View {
     @Environment(AccountsModel.self) private var accounts
+    @Environment(ProfilesModel.self) private var profiles
     @State private var tab = SettingsTab.general
 
     var body: some View {
@@ -15,6 +17,9 @@ struct SettingsView: View {
             Tab("Accounts", systemImage: "person.crop.circle", value: .accounts) {
                 AccountsSettings(model: accounts)
             }
+            Tab("Profiles", systemImage: "checkmark.seal", value: .profiles) {
+                ProfilesSettings(model: profiles)
+            }
             Tab("Advanced", systemImage: "gearshape.2", value: .advanced) {
                 AdvancedSettings(model: accounts)
             }
@@ -23,6 +28,10 @@ struct SettingsView: View {
         // "Add an Account…" in the main window.
         .onChange(of: accounts.isSigningIn, initial: true) {
             if accounts.isSigningIn { tab = .accounts }
+        }
+        // "Import a Profile…" in the main window.
+        .onChange(of: profiles.isImporting, initial: true) {
+            if profiles.isImporting { tab = .profiles }
         }
         // "Show App IDs…" or "Show Certificates…" in the main window.
         .onChange(of: accounts.presentedTeamList?.id, initial: true) {
@@ -57,7 +66,7 @@ struct SettingsView: View {
 }
 
 private enum SettingsTab: Hashable {
-    case general, accounts, advanced
+    case general, accounts, profiles, advanced
 }
 
 // MARK: - General

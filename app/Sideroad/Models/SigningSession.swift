@@ -20,6 +20,12 @@ final class SigningSession {
     /// Team chosen in the Team menu for this app, which replaces the default
     /// team.
     var team: TeamChoice?
+    /// UUID of the provisioning profile chosen in the Profile menu.
+    var profileID: String?
+    /// What signing with the chosen profile changes in the entitlements of
+    /// the app, once read.
+    private(set) var profileChanges: ProfileChanges?
+    private var profileChangesID: String?
     private(set) var phase = Phase.idle
     /// Entitlements in the chosen entitlements file.
     private(set) var entitlementKeys: [String] = []
@@ -107,7 +113,8 @@ final class SigningSession {
     func install(
         on device: DeviceInfo,
         replacingMacApp: Bool = false,
-        accounts: AccountsModel
+        accounts: AccountsModel,
+        profiles: ProfilesModel
     ) {
         if device.kind == .mac, !replacingMacApp,
            let path = opened.package.macAppInTheWay()
@@ -120,6 +127,7 @@ final class SigningSession {
         run(
             options,
             accounts: accounts,
+            profiles: profiles,
             device: TargetDevice(
                 udid: device.udid,
                 name: device.name,
@@ -132,14 +140,23 @@ final class SigningSession {
 
     /// Installs the app on this Mac, moving the Mac app in the way to the
     /// Trash once the installation can no longer be canceled.
-    func replaceMacApp(accounts: AccountsModel) {
+    func replaceMacApp(accounts: AccountsModel, profiles: ProfilesModel) {
         guard let replacement = macAppToReplace else { return }
         macAppToReplace = nil
-        install(on: replacement.device, replacingMacApp: true, accounts: accounts)
+        install(
+            on: replacement.device,
+            replacingMacApp: true,
+            accounts: accounts,
+            profiles: profiles
+        )
     }
 
     /// Asks where to save the app, then signs it and saves it there.
-    func export(registeringOn device: DeviceInfo?, accounts: AccountsModel) {
+    func export(
+        registeringOn device: DeviceInfo?,
+        accounts: AccountsModel,
+        profiles: ProfilesModel
+    ) {
         guard !isWorking else { return }
 
         let panel = NSSavePanel()
@@ -160,6 +177,7 @@ final class SigningSession {
             run(
                 options,
                 accounts: accounts,
+                profiles: profiles,
                 device: device.flatMap { device in
                     device.kind == .mac
                         ? nil
@@ -188,6 +206,7 @@ final class SigningSession {
     private func run(
         _ options: SigningOptions,
         accounts: AccountsModel,
+        profiles: ProfilesModel,
         device: TargetDevice?,
         deviceName: String?,
         destination: URL?
@@ -211,8 +230,10 @@ final class SigningSession {
         }
 
         let backend = accounts.backend
-        let signingTeam = accounts.signingTeam(chosen: team)
+        let usesAccount = options.mode == .appleAccount
+        let signingTeam = usesAccount ? accounts.signingTeam(chosen: team) : nil
         let signingAccount = signingTeam.flatMap { accounts.account(of: $0) }
+        let profileID = profileID
 
         Task {
             defer { continuation.finish() }
@@ -220,7 +241,8 @@ final class SigningSession {
                 let result = try await backend.installPackage(
                     package: package,
                     options: options,
-                    account: try accounts.signingContext(chosen: team),
+                    account: usesAccount ? try accounts.signingContext(chosen: team) : nil,
+                    profile: options.mode == .profile ? try profiles.signingProfile(id: profileID) : nil,
                     device: device,
                     progress: progress,
                     cancellation: cancellation
@@ -246,6 +268,20 @@ final class SigningSession {
             if let signingTeam {
                 await accounts.reloadLists(of: signingTeam)
             }
+        }
+    }
+
+    /// Reads what signing with `profile` changes in the entitlements of the
+    /// app, unless it is already read.
+    func readProfileChanges(of profile: ProfilesModel.SavedProfile?) async {
+        guard profile?.id != profileChangesID else { return }
+        profileChangesID = profile?.id
+        profileChanges = nil
+        guard let profile else { return }
+        let changes = try? await opened.package.profileChanges(profile: profile.data)
+        // Another profile may have been chosen meanwhile.
+        if profileChangesID == profile.id {
+            profileChanges = changes
         }
     }
 

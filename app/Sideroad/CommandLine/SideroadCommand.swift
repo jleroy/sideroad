@@ -10,6 +10,7 @@ struct SideroadCommand: AsyncParsableCommand {
             DevicesCommand.self,
             AccountsCommand.self,
             TeamsCommand.self,
+            ProfilesCommand.self,
             InstallCommand.self,
             ExportCommand.self,
             TrustCommand.self,
