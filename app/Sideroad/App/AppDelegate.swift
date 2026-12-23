@@ -4,6 +4,12 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
     let accounts = AccountsModel()
+    let profiles: ProfilesModel
+
+    override init() {
+        profiles = ProfilesModel(secrets: accounts.secrets)
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.startMonitoringDevices()

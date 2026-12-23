@@ -24,6 +24,8 @@ pub enum Error {
     InvalidInfo(#[from] plist::Error),
     #[error("The extracted app is invalid")]
     Bundle(#[from] bundle::Error),
+    #[error("The entitlements of the app couldn't be read")]
+    Entitlements(#[source] apple_codesign_quick::CodeSignError),
 }
 
 /// What a package shows before it is extracted.
@@ -55,18 +57,7 @@ impl Package {
         let mut archive = ZipArchive::new(File::open(&path)?)?;
         let entries: Vec<String> =
             archive.file_names().map(str::to_owned).collect();
-        // `Payload/Name.app/Info.plist`.
-        let app_dir = entries
-            .iter()
-            .filter_map(|entry| entry.strip_suffix("/Info.plist"))
-            .find(|dir| {
-                dir.ends_with(".app")
-                    && dir
-                        .strip_prefix("Payload/")
-                        .is_some_and(|name| !name.contains('/'))
-            })
-            .ok_or(Error::MissingApp)?
-            .to_owned();
+        let app_dir = app_dir(&entries)?;
         let info: Dictionary = plist::from_bytes(&read(
             &mut archive,
             &format!("{app_dir}/Info.plist"),
@@ -88,18 +79,46 @@ impl Package {
                 .unwrap_or_default()
                 .to_owned(),
             icon: icon(&mut archive, &app_dir, &info),
-            extension_count: entries
-                .iter()
-                .filter_map(|entry| entry.strip_suffix("/Info.plist"))
-                .filter(|dir| {
-                    dir.len() > app_dir.len()
-                        && dir.starts_with(&app_dir)
-                        && (dir.ends_with(".app") || dir.ends_with(".appex"))
-                })
-                .count(),
+            extension_count: nested_dirs(&entries, &app_dir).count(),
             app: KnownApp::detect(identifier, embeds_sidestore),
         };
         Ok(Self { path, info })
+    }
+
+    /// The entitlements of the executables of the app and of the apps and
+    /// app extensions in it, the app first, read without extracting it.
+    pub fn entitlements(&self) -> Result<Vec<Option<Dictionary>>, Error> {
+        let mut archive = ZipArchive::new(File::open(&self.path)?)?;
+        let entries: Vec<String> =
+            archive.file_names().map(str::to_owned).collect();
+        let app_dir = app_dir(&entries)?;
+        let dirs = std::iter::once(app_dir.as_str())
+            .chain(nested_dirs(&entries, &app_dir))
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        let mut result = Vec::new();
+        for dir in dirs {
+            let info: Dictionary = plist::from_bytes(&read(
+                &mut archive,
+                &format!("{dir}/Info.plist"),
+            )?)?;
+            let Some(executable) =
+                info.get("CFBundleExecutable").and_then(Value::as_string)
+            else {
+                result.push(None);
+                continue;
+            };
+            let name = format!("{dir}/{executable}");
+            let data = read(&mut archive, &name)?;
+            let entitlements =
+                apple_codesign_quick::macho::parse_macho_entitlements(
+                    Path::new(&name),
+                    &data,
+                )
+                .map_err(Error::Entitlements)?;
+            result.push(entitlements);
+        }
+        Ok(result)
     }
 
     /// Extracts the package in `dir`, and returns its app.
@@ -176,6 +195,36 @@ fn add(
         std::io::copy(&mut File::open(path)?, zip)?;
     }
     Ok(())
+}
+
+/// The folder of the app: `Payload/Name.app`, with an `Info.plist`.
+fn app_dir(entries: &[String]) -> Result<String, Error> {
+    entries
+        .iter()
+        .filter_map(|entry| entry.strip_suffix("/Info.plist"))
+        .find(|dir| {
+            dir.ends_with(".app")
+                && dir
+                    .strip_prefix("Payload/")
+                    .is_some_and(|name| !name.contains('/'))
+        })
+        .map(str::to_owned)
+        .ok_or(Error::MissingApp)
+}
+
+/// The folders of the apps and app extensions in the app at `app_dir`.
+fn nested_dirs<'e>(
+    entries: &'e [String],
+    app_dir: &'e str,
+) -> impl Iterator<Item = &'e str> {
+    entries
+        .iter()
+        .filter_map(|entry| entry.strip_suffix("/Info.plist"))
+        .filter(move |dir| {
+            dir.len() > app_dir.len()
+                && dir.starts_with(app_dir)
+                && (dir.ends_with(".app") || dir.ends_with(".appex"))
+        })
 }
 
 fn read(archive: &mut ZipArchive<File>, name: &str) -> Result<Vec<u8>, Error> {
@@ -328,6 +377,49 @@ mod tests {
         assert!(matches!(Package::open(&path), Err(Error::Zip(_))));
         write_zip(&path, &[("Payload/A.app/Info.plist", b"bad")]);
         assert!(matches!(Package::open(&path), Err(Error::InvalidInfo(_))));
+    }
+
+    #[test]
+    fn reads_the_entitlements_without_extracting() {
+        use crate::testing::{executable, executable_with};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("app.ipa");
+        let main = info(&[("CFBundleExecutable", "A".into())]);
+        let share = info(&[("CFBundleExecutable", "S".into())]);
+        let other = info(&[]);
+        let entitlements = Dictionary::from_iter([(
+            "get-task-allow".to_owned(),
+            Value::from(true),
+        )]);
+        let signed = executable_with(entitlements.clone());
+        let unsigned = executable();
+        write_zip(
+            &path,
+            &[
+                ("Payload/A.app/Info.plist", &main),
+                ("Payload/A.app/A", &signed),
+                ("Payload/A.app/PlugIns/S.appex/Info.plist", &share),
+                ("Payload/A.app/PlugIns/S.appex/S", &unsigned),
+                ("Payload/A.app/PlugIns/O.appex/Info.plist", &other),
+            ],
+        );
+        let package = Package::open(&path).unwrap();
+        assert_eq!(
+            package.entitlements().unwrap(),
+            [Some(entitlements), None, None]
+        );
+
+        write_zip(
+            &path,
+            &[
+                ("Payload/A.app/Info.plist", &main),
+                ("Payload/A.app/A", b"not a Mach-O"),
+            ],
+        );
+        assert!(matches!(
+            package.entitlements(),
+            Err(Error::Entitlements(_))
+        ));
     }
 
     #[test]

@@ -122,16 +122,22 @@ pub fn certificate_with_key<'c>(
     certificates: &'c [Certificate],
 ) -> Option<&'c Certificate> {
     let key = RsaPrivateKey::from_pkcs8_pem(key).ok()?;
-    let public = key.to_public_key().to_pkcs1_der().ok()?;
     certificates.iter().find(|certificate| {
         certificate
             .content
             .as_deref()
-            .and_then(|der| x509_cert::Certificate::from_der(der).ok())
-            .is_some_and(|parsed| {
-                let info = parsed.tbs_certificate.subject_public_key_info;
-                info.subject_public_key.raw_bytes() == public.as_bytes()
-            })
+            .is_some_and(|der| has_key(der, &key))
+    })
+}
+
+/// Whether the certificate `der` is the one of the private `key`.
+pub(crate) fn has_key(der: &[u8], key: &RsaPrivateKey) -> bool {
+    let Ok(public) = key.to_public_key().to_pkcs1_der() else {
+        return false;
+    };
+    x509_cert::Certificate::from_der(der).is_ok_and(|parsed| {
+        let info = parsed.tbs_certificate.subject_public_key_info;
+        info.subject_public_key.raw_bytes() == public.as_bytes()
     })
 }
 

@@ -12,6 +12,7 @@ struct SideroadApp: App {
             ContentView()
                 .environment(appDelegate.model)
                 .environment(appDelegate.accounts)
+                .environment(appDelegate.profiles)
         }
         .defaultSize(width: 860, height: 635)
         .defaultPosition(.center)
@@ -38,6 +39,7 @@ struct SideroadApp: App {
             SettingsView()
                 .environment(appDelegate.model)
                 .environment(appDelegate.accounts)
+                .environment(appDelegate.profiles)
         }
     }
 }

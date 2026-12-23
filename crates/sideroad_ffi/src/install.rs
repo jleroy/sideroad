@@ -1,5 +1,6 @@
 use std::future;
 use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
 
 use futures::channel::oneshot;
 use futures::future::{Either, select};
@@ -9,12 +10,15 @@ use sideroad_device::install::{self as device_install, Progress};
 use sideroad_device::mac;
 use sideroad_signing::codesign::{self, Signature};
 use sideroad_signing::package::Compression;
-use sideroad_signing::{Bundle, KnownApp, SigningIdentity, registration};
+use sideroad_signing::{
+    Bundle, KnownApp, Profile, SigningIdentity, imported, registration,
+};
 
 use crate::accounts::{self, AccountCredentials, Backend, SigningKeyStore};
 use crate::devices;
 use crate::error::{Result, SideroadError};
 use crate::package::{AppPackage, PackageAction, SigningMode, SigningOptions};
+use crate::profiles::SigningProfile;
 use crate::runtime;
 
 /// Steps of an installation, in order.
@@ -151,8 +155,9 @@ impl Backend {
     /// Signs the package with the options, then installs it on the device or
     /// exports it.
     ///
-    /// `account` is required to sign with an Apple Account. `device` is
-    /// required to install, and to register the device with the account.
+    /// `account` is required to sign with an Apple Account, and `profile`
+    /// with a provisioning profile. `device` is required to install, and to
+    /// register the device with the account.
     ///
     /// Fails with [`SideroadError::Cancelled`] when `cancellation` is
     /// cancelled.
@@ -161,6 +166,7 @@ impl Backend {
         package: Arc<AppPackage>,
         options: SigningOptions,
         account: Option<SigningAccount>,
+        profile: Option<SigningProfile>,
         device: Option<TargetDevice>,
         progress: Arc<dyn InstallProgress>,
         cancellation: Arc<InstallCancellation>,
@@ -171,7 +177,7 @@ impl Backend {
                 &self,
                 &package,
                 &options,
-                account,
+                Signer { account, profile },
                 device,
                 progress,
                 cancellation,
@@ -185,11 +191,17 @@ impl Backend {
     }
 }
 
+/// What signs the app, depending on its signing mode.
+struct Signer {
+    account: Option<SigningAccount>,
+    profile: Option<SigningProfile>,
+}
+
 async fn install(
     backend: &Backend,
     package: &AppPackage,
     options: &SigningOptions,
-    account: Option<SigningAccount>,
+    signer: Signer,
     device: Option<TargetDevice>,
     progress: Arc<dyn InstallProgress>,
     cancellation: Arc<InstallCancellation>,
@@ -208,7 +220,7 @@ async fn install(
     let bundle = match options.mode {
         SigningMode::AppleAccount => {
             report(InstallStep::CheckingAccount, 0.05);
-            let account = account.ok_or(SideroadError::NoAccount)?;
+            let account = signer.account.ok_or(SideroadError::NoAccount)?;
             let team_id = account.team_id.clone();
             let (session, team_name) = backend
                 .developer_session(&account.credentials, &team_id)
@@ -267,6 +279,32 @@ async fn install(
                 identity: &identity,
                 profiles: &profiles,
                 entitlements: entitlements.as_deref(),
+            };
+            codesign::sign(&bundle, &signature)?;
+            bundle
+        }
+        SigningMode::Profile => {
+            let signing = signer.profile.ok_or(SideroadError::NoProfile)?;
+            let profile = Profile::parse(signing.profile)?;
+            let identity = imported::identity(
+                &profile,
+                &signing.private_key,
+                SystemTime::now(),
+            )?;
+            if options.action == PackageAction::Install
+                && let Some(device) = &device
+                && !profile.allows_device(&device.udid)
+            {
+                return Err(SideroadError::DeviceNotInProfile);
+            }
+
+            report(InstallStep::Extracting, 0.25);
+            let bundle = prepare(package, options, None)?;
+            report(InstallStep::Signing, 0.35);
+            let signature = Signature::Profile {
+                identity: &identity,
+                profile: &profile,
+                entitlements: None,
             };
             codesign::sign(&bundle, &signature)?;
             bundle

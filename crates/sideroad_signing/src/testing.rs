@@ -117,45 +117,117 @@ pub fn app(parent: &Path) -> Bundle {
 
 /// A provisioning profile of `team` for `identifier`, not really signed.
 pub fn profile(team: &str, identifier: &str) -> Vec<u8> {
-    use cms::content_info::ContentInfo;
-    use cms::signed_data::{EncapsulatedContentInfo, SignedData};
-    use der::{Encode, asn1::OctetString};
+    ProfileFixture::new(team, identifier).build()
+}
 
-    let entitlements = Dictionary::from_iter([
-        (
-            "application-identifier".to_owned(),
-            Value::from(format!("{team}.{identifier}")),
-        ),
-        (
-            "com.apple.developer.team-identifier".to_owned(),
-            team.into(),
-        ),
-        ("get-task-allow".to_owned(), true.into()),
-    ]);
-    let plist = Dictionary::from_iter([
-        ("TeamIdentifier".to_owned(), Value::Array(vec![team.into()])),
-        ("Entitlements".to_owned(), Value::Dictionary(entitlements)),
-    ]);
-    let mut xml = Vec::new();
-    Value::Dictionary(plist).to_writer_xml(&mut xml).unwrap();
-    let content = OctetString::new(xml).unwrap();
-    let signed = SignedData {
-        version: cms::content_info::CmsVersion::V1,
-        digest_algorithms: Default::default(),
-        encap_content_info: EncapsulatedContentInfo {
-            econtent_type: const_oid::db::rfc5911::ID_DATA,
-            econtent: Some(der::Any::encode_from(&content).unwrap()),
-        },
-        certificates: None,
-        crls: None,
-        signer_infos: cms::signed_data::SignerInfos(Default::default()),
-    };
-    ContentInfo {
-        content_type: const_oid::db::rfc5911::ID_SIGNED_DATA,
-        content: der::Any::encode_from(&signed).unwrap(),
+/// The content of a provisioning profile, for `build()`.
+pub struct ProfileFixture {
+    pub team: String,
+    pub uuid: String,
+    pub name: String,
+    pub team_name: String,
+    pub expiration: Option<std::time::SystemTime>,
+    pub devices: Vec<String>,
+    pub all_devices: bool,
+    pub certificates: Vec<Vec<u8>>,
+    pub entitlements: Dictionary,
+}
+
+impl ProfileFixture {
+    /// A profile of `team` for `identifier`, with only the entitlements
+    /// that every profile has.
+    pub fn new(team: &str, identifier: &str) -> Self {
+        Self {
+            team: team.to_owned(),
+            uuid: String::new(),
+            name: String::new(),
+            team_name: String::new(),
+            expiration: None,
+            devices: Vec::new(),
+            all_devices: false,
+            certificates: Vec::new(),
+            entitlements: Dictionary::from_iter([
+                (
+                    "application-identifier".to_owned(),
+                    Value::from(format!("{team}.{identifier}")),
+                ),
+                (
+                    "com.apple.developer.team-identifier".to_owned(),
+                    team.into(),
+                ),
+                ("get-task-allow".to_owned(), true.into()),
+            ]),
+        }
     }
-    .to_der()
-    .unwrap()
+
+    /// The profile file, not really signed.
+    pub fn build(self) -> Vec<u8> {
+        use cms::content_info::ContentInfo;
+        use cms::signed_data::{EncapsulatedContentInfo, SignedData};
+        use der::{Encode, asn1::OctetString};
+
+        let mut plist = Dictionary::from_iter([
+            (
+                "TeamIdentifier".to_owned(),
+                Value::Array(vec![self.team.into()]),
+            ),
+            (
+                "Entitlements".to_owned(),
+                Value::Dictionary(self.entitlements),
+            ),
+        ]);
+        for (key, value) in [
+            ("UUID", self.uuid),
+            ("Name", self.name),
+            ("TeamName", self.team_name),
+        ] {
+            if !value.is_empty() {
+                plist.insert(key.to_owned(), value.into());
+            }
+        }
+        if let Some(expiration) = self.expiration {
+            plist.insert(
+                "ExpirationDate".to_owned(),
+                Value::Date(expiration.into()),
+            );
+        }
+        if !self.devices.is_empty() {
+            let devices = self.devices.into_iter().map(Value::from).collect();
+            plist
+                .insert("ProvisionedDevices".to_owned(), Value::Array(devices));
+        }
+        if self.all_devices {
+            plist.insert("ProvisionsAllDevices".to_owned(), true.into());
+        }
+        if !self.certificates.is_empty() {
+            let certificates =
+                self.certificates.into_iter().map(Value::Data).collect();
+            plist.insert(
+                "DeveloperCertificates".to_owned(),
+                Value::Array(certificates),
+            );
+        }
+        let mut xml = Vec::new();
+        Value::Dictionary(plist).to_writer_xml(&mut xml).unwrap();
+        let content = OctetString::new(xml).unwrap();
+        let signed = SignedData {
+            version: cms::content_info::CmsVersion::V1,
+            digest_algorithms: Default::default(),
+            encap_content_info: EncapsulatedContentInfo {
+                econtent_type: const_oid::db::rfc5911::ID_DATA,
+                econtent: Some(der::Any::encode_from(&content).unwrap()),
+            },
+            certificates: None,
+            crls: None,
+            signer_infos: cms::signed_data::SignerInfos(Default::default()),
+        };
+        ContentInfo {
+            content_type: const_oid::db::rfc5911::ID_SIGNED_DATA,
+            content: der::Any::encode_from(&signed).unwrap(),
+        }
+        .to_der()
+        .unwrap()
+    }
 }
 
 /// A self-signed certificate for `key`.

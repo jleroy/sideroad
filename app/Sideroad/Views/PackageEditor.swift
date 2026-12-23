@@ -7,6 +7,7 @@ struct PackageEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openSettings) private var openSettings
     @Environment(AccountsModel.self) private var accounts
+    @Environment(ProfilesModel.self) private var profiles
     @Bindable var session: SigningSession
 
     var body: some View {
@@ -34,7 +35,7 @@ struct PackageEditor: View {
             presenting: session.macAppToReplace
         ) { _ in
             Button("Replace", role: .destructive) {
-                session.replaceMacApp(accounts: accounts)
+                session.replaceMacApp(accounts: accounts, profiles: profiles)
             }
             Button("Cancel", role: .cancel) {}
         } message: { replacement in
@@ -86,6 +87,7 @@ struct PackageEditor: View {
 private struct StatusBar: View {
     @Environment(AppModel.self) private var model
     @Environment(AccountsModel.self) private var accounts
+    @Environment(ProfilesModel.self) private var profiles
     let session: SigningSession
 
     var body: some View {
@@ -127,21 +129,22 @@ private struct StatusBar: View {
                 Button("Export…") {
                     session.export(
                         registeringOn: model.selectedDevice,
-                        accounts: accounts
+                        accounts: accounts,
+                        profiles: profiles
                     )
                 }
                 .keyboardShortcut(exportsOnly ? .defaultAction : nil)
                 // Unmodified, or unsigned without changes, the app would be
                 // the same as the opened file.
-                .disabled(session.options.mode == .unmodified || (exportsOnly && !hasChanges) || needsTeam)
+                .disabled(session.options.mode == .unmodified || (exportsOnly && !hasChanges) || needsTeam || needsProfile)
                 .help(exportHelp)
                 Button("Install") {
                     if let device = model.selectedDevice {
-                        session.install(on: device, accounts: accounts)
+                        session.install(on: device, accounts: accounts, profiles: profiles)
                     }
                 }
                 .keyboardShortcut(exportsOnly ? nil : .defaultAction)
-                .disabled(model.selectedDevice == nil || exportsOnly || isAdHocOnMac || needsTeam)
+                .disabled(model.selectedDevice == nil || exportsOnly || isAdHocOnMac || needsTeam || needsProfile)
                 .help(installHelp)
             }
         }
@@ -208,12 +211,21 @@ private extension StatusBar {
             && accounts.needsTeamChoice(chosen: session.team)
     }
 
+    /// Signing with a profile needs one that allows the selected device.
+    var needsProfile: Bool {
+        session.options.mode == .profile
+            && !profiles.available(for: model.selectedDevice?.udid).contains { $0.id == session.profileID }
+    }
+
     var installHelp: String {
         if exportsOnly {
             return String(localized: "An unsigned app can’t be installed. Choose another signing method to install it.")
         }
         if needsTeam {
             return String(localized: "Choose a team to sign the app")
+        }
+        if needsProfile {
+            return String(localized: "Choose a provisioning profile to sign the app")
         }
         if isAdHocOnMac {
             return String(localized: "Macs only open apps signed with an Apple Account.")
@@ -237,6 +249,9 @@ private extension StatusBar {
         }
         if needsTeam {
             return String(localized: "Choose a team to sign the app")
+        }
+        if needsProfile {
+            return String(localized: "Choose a provisioning profile to sign the app")
         }
         return String(localized: "Sign the app and save it as an .ipa file")
     }
@@ -270,6 +285,7 @@ private struct SigningForm: View {
             Section {
                 Picker(selection: $session.options.mode) {
                     Text("Apple Account").tag(SigningMode.appleAccount)
+                    Text("Provisioning Profile").tag(SigningMode.profile)
                     Text("Ad Hoc").tag(SigningMode.adHoc)
                     Divider()
                     Text("Don’t Sign").tag(SigningMode.unsigned)
@@ -308,6 +324,13 @@ private struct SigningForm: View {
                         }
                     }
                 }
+                if session.options.mode == .profile {
+                    ProfilePicker(session: session)
+                    if let changes = session.profileChanges,
+                       let device = model.selectedDevice {
+                        ProfileWarnings(changes: changes, deviceName: device.name)
+                    }
+                }
             } header: {
                 Text("Signing")
             }
@@ -322,6 +345,7 @@ private struct SigningForm: View {
         .animation(.default, value: session.options.mode)
         .animation(.default, value: session.options.registerAppExtensions)
         .animation(.default, value: session.entitlementKeys)
+        .animation(.default, value: session.profileChanges)
         .sheet(isPresented: $isEditingInfo) {
             AppInfoSheet(session: session)
         }
@@ -478,6 +502,8 @@ private extension SigningMode {
         switch self {
         case .appleAccount:
             "Sign with the development certificate of your Apple Account. Apps signed with a free account expire after 7 days."
+        case .profile:
+            "Sign with a provisioning profile (certificate), imported in the settings. The app can only be installed on the devices allowed by the profile."
         case .adHoc:
             "Sign without a certificate, for jailbroken devices."
         case .unsigned:
@@ -547,6 +573,101 @@ private struct TeamPicker: View {
                 accounts.isSigningIn = true
             case nil:
                 break
+            }
+        }
+    }
+}
+
+// MARK: - Profile
+
+/// Imported provisioning profile used to sign apps: those that allow the
+/// selected device.
+private struct ProfilePicker: View {
+    @Environment(AppModel.self) private var model
+    @Environment(ProfilesModel.self) private var profiles
+    @Environment(\.openSettings) private var openSettings
+    @Bindable var session: SigningSession
+
+    private enum Choice: Hashable {
+        case profile(String)
+        case importProfile
+    }
+
+    private var available: [ProfilesModel.SavedProfile] {
+        profiles.available(for: model.selectedDevice?.udid)
+    }
+
+    var body: some View {
+        Picker(selection: selection) {
+            if available.isEmpty {
+                Text(String(localized: "None (Profile)", defaultValue: "None", comment: "No provisioning profile to sign with.")).tag(Choice?.none)
+            } else if !available.contains(where: { $0.id == session.profileID }) {
+                Text("Choose a Profile").tag(Choice?.none)
+            }
+            ForEach(available) { profile in
+                Text("\(profile.info.name) (\(profile.info.teamId))")
+                    .tag(Choice?.some(.profile(profile.id)))
+            }
+            Divider()
+            Text("Import a Profile…").tag(Choice?.some(.importProfile))
+        } label: {
+            Text("Profile")
+            if available.isEmpty {
+                Text("Import a provisioning profile that allows this device to sign apps.")
+            }
+        }
+        // The user chooses the profile: none is chosen for them, and one
+        // that doesn't allow the device is no longer chosen.
+        .onChange(of: available.map(\.id), initial: true) {
+            if !available.contains(where: { $0.id == session.profileID }) {
+                session.profileID = nil
+            }
+        }
+        .task(id: session.profileID) {
+            await session.readProfileChanges(of: profiles.profiles.first { $0.id == session.profileID })
+        }
+    }
+
+    private var selection: Binding<Choice?> {
+        Binding {
+            session.profileID.map { .profile($0) }
+        } set: { choice in
+            switch choice {
+            case .profile(let id):
+                session.profileID = id
+            case .importProfile:
+                openSettings()
+                profiles.isImporting = true
+            case nil:
+                break
+            }
+        }
+    }
+}
+
+/// What signing with the profile changes in the app.
+private struct ProfileWarnings: View {
+    let changes: ProfileChanges
+    /// Name of the device the app is installed on.
+    let deviceName: String
+
+    var body: some View {
+        if changes.replacesAppGroups {
+            Label("The app groups of the app are replaced by those of the provisioning profile: their data will be shared with the other apps signed with this certificate installed on “\(deviceName)”.", systemImage: "exclamationmark.triangle")
+        }
+        if !changes.removedEntitlements.isEmpty {
+            Label {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("The provisioning profile doesn’t allow these entitlements, they will be removed:")
+                    ForEach(changes.removedEntitlements, id: \.self) { key in
+                        Text(verbatim: "• \(key)")
+                    }
+                    .font(.callout.monospaced())
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                }
+            } icon: {
+                Image(systemName: "exclamationmark.triangle")
             }
         }
     }

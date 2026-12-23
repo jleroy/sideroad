@@ -28,6 +28,7 @@ struct InstallCommand: AsyncParsableCommand {
     @MainActor
     func run() async throws {
         let accounts = AccountsModel()
+        let profiles = ProfilesModel(secrets: accounts.secrets)
         let target = try await connectedDevice(device)
         if target.kind == .mac, signing.method == .adHoc {
             throw CommandFailure(String(localized: "Macs only open apps signed with an Apple Account."))
@@ -42,6 +43,7 @@ struct InstallCommand: AsyncParsableCommand {
             title: title,
             accounts: accounts,
             account: try signing.signingAccount(accounts: accounts),
+            profile: try signing.signingProfile(profiles: profiles, device: target.udid),
             package: opened,
             options: options,
             device: TargetDevice(udid: target.udid, name: target.name, replaceMacApp: replacesMacApp)
@@ -100,6 +102,7 @@ struct ExportCommand: AsyncParsableCommand {
     @MainActor
     func run() async throws {
         let accounts = AccountsModel()
+        let profiles = ProfilesModel(secrets: accounts.secrets)
         // As in the app, this Mac is never registered for an exported app.
         let target = try await device.asyncMap { try await connectedDevice($0) }
             .flatMap { $0.kind == .mac ? nil : $0 }
@@ -111,6 +114,7 @@ struct ExportCommand: AsyncParsableCommand {
             title: String(localized: "The app could not be exported."),
             accounts: accounts,
             account: try signing.signingAccount(accounts: accounts),
+            profile: try signing.signingProfile(profiles: profiles, device: nil),
             package: opened,
             options: options,
             device: target.map { TargetDevice(udid: $0.udid, name: $0.name, replaceMacApp: false) }
@@ -136,6 +140,7 @@ struct ExportCommand: AsyncParsableCommand {
 struct SigningArguments: ParsableArguments {
     enum Method: String, CaseIterable, ExpressibleByArgument {
         case appleAccount = "apple-account"
+        case profile
         case adHoc = "ad-hoc"
         case unsigned
         case unmodified
@@ -143,6 +148,7 @@ struct SigningArguments: ParsableArguments {
         var mode: SigningMode {
             switch self {
             case .appleAccount: .appleAccount
+            case .profile: .profile
             case .adHoc: .adHoc
             case .unsigned: .unsigned
             case .unmodified: .unmodified
@@ -165,6 +171,9 @@ struct SigningArguments: ParsableArguments {
 
     @Option(help: "ID of the team that signs the app (apple-account only): see 'sideroad teams'.")
     var team: String?
+
+    @Option(help: "ID of the provisioning profile that signs the app (profile only): see 'sideroad profiles'.")
+    var profile: String?
 
     @Option(help: "New name of the app.")
     var name: String?
@@ -191,6 +200,13 @@ struct SigningArguments: ParsableArguments {
     var registerAppExtensions = false
 
     func validate() throws {
+        if method == .profile {
+            guard profile != nil else {
+                throw ValidationError("Choose the provisioning profile that signs the app with --profile.")
+            }
+        } else if profile != nil {
+            throw ValidationError("--profile only applies to the profile method.")
+        }
         if method == .appleAccount {
             guard account != nil, team != nil else {
                 throw ValidationError("Choose the account and the team that sign the app with --account and --team.")
@@ -259,6 +275,24 @@ struct SigningArguments: ParsableArguments {
         }
     }
 
+    /// The provisioning profile chosen, which must have been imported, and
+    /// allow the `device` to install on.
+    @MainActor
+    func signingProfile(profiles: ProfilesModel, device: String?) throws -> SigningProfile? {
+        guard method == .profile, let profile else { return nil }
+        guard let found = profiles.profiles.first(where: { $0.id.caseInsensitiveCompare(profile) == .orderedSame }) else {
+            throw CommandFailure("No provisioning profile has the ID \(profile): see 'sideroad profiles'.")
+        }
+        if let device, !profiles.available(for: device).contains(where: { $0.id == found.id }) {
+            throw CommandFailure(String(localized: "The provisioning profile doesn’t include this device."))
+        }
+        do {
+            return try profiles.signingProfile(id: found.id)
+        } catch {
+            throw CommandFailure(title: "The app could not be signed.", error: error)
+        }
+    }
+
     /// The editor of the app only takes a dictionary of entitlements.
     private func checkEntitlements(at path: String) throws {
         let name = URL(filePath: path).lastPathComponent
@@ -282,6 +316,7 @@ func runInstallation(
     title: String,
     accounts: AccountsModel,
     account: SigningAccount?,
+    profile: SigningProfile?,
     package: AppPackage,
     options: SigningOptions,
     device: TargetDevice?
@@ -305,6 +340,7 @@ func runInstallation(
             package: package,
             options: options,
             account: account,
+            profile: profile,
             device: device,
             progress: progress,
             cancellation: cancellation

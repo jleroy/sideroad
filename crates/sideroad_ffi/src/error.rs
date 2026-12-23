@@ -52,6 +52,25 @@ pub enum SideroadError {
     /// The provisioning profile doesn't allow some of the custom entitlements.
     #[error("The provisioning profile doesn't allow these entitlements: {}.", .entitlements.join(", "))]
     EntitlementsNotAllowed { entitlements: Vec<String> },
+    /// No provisioning profile is chosen to sign the app.
+    #[error("Import a provisioning profile in the settings first.")]
+    NoProfile,
+    /// The certificate file of an imported profile needs a password, and
+    /// none was given.
+    #[error("The certificate needs a password.")]
+    CertificatePasswordRequired,
+    #[error("The certificate password is incorrect.")]
+    IncorrectCertificatePassword,
+    /// The profile doesn't have the certificate of the private key.
+    #[error("The provisioning profile doesn't match this certificate.")]
+    ProfileMismatch,
+    #[error("The provisioning profile has expired.")]
+    ProfileExpired,
+    #[error("The certificate has expired.")]
+    CertificateExpired,
+    /// The profile doesn't allow the device to install the app.
+    #[error("The provisioning profile doesn't include this device.")]
+    DeviceNotInProfile,
     /// Pairing files need iOS 17.4 or later.
     #[error("Pairing files need iOS 17.4 or later.")]
     PairingUnsupported,
@@ -325,6 +344,20 @@ impl From<sideroad_signing::codesign::Error> for SideroadError {
     }
 }
 
+impl From<sideroad_signing::imported::Error> for SideroadError {
+    fn from(error: sideroad_signing::imported::Error) -> Self {
+        use sideroad_signing::imported::Error;
+        match error {
+            Error::PasswordRequired => Self::CertificatePasswordRequired,
+            Error::IncorrectPassword => Self::IncorrectCertificatePassword,
+            Error::Mismatch => Self::ProfileMismatch,
+            Error::ProfileExpired => Self::ProfileExpired,
+            Error::CertificateExpired => Self::CertificateExpired,
+            error => Self::failed(describe(&error)),
+        }
+    }
+}
+
 /// Errors that only say what failed, with their sources.
 macro_rules! described {
     ($($error:ty),* $(,)?) => {$(
@@ -350,6 +383,7 @@ impl From<sideroad_device::pairing::Error> for SideroadError {
 described!(
     sideroad_signing::bundle::Error,
     sideroad_signing::package::Error,
+    sideroad_signing::profile::Error,
     sideroad_signing::tweaks::Error,
 );
 

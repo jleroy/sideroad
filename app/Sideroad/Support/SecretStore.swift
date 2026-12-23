@@ -2,10 +2,10 @@ import Foundation
 import Security
 import os
 
-/// Secrets of the accounts, the Anisette identity of this Mac and its
-/// pairing records with the devices, kept in a single Keychain item: the app
-/// is signed ad hoc, so macOS asks again for access to each item after every
-/// update.
+/// Secrets of the accounts, the Anisette identity of this Mac, its pairing
+/// records with the devices and the private keys of the imported profiles,
+/// kept in a single Keychain item: the app is signed ad hoc, so macOS asks
+/// again for access to each item after every update.
 final class SecretStore: SigningKeyStore, AnisetteIdentityStore,
     PairingRecordStore, @unchecked Sendable
 {
@@ -14,6 +14,23 @@ final class SecretStore: SigningKeyStore, AnisetteIdentityStore,
         var accounts: [String: AccountSecrets] = [:]
         /// By UDID. Optional: older items don't have it.
         var devices: [String: DeviceSecrets]?
+        /// By UUID of the imported profile. Optional: older items don't
+        /// have it.
+        var provisioningProfiles: [String: ProfileSecrets]?
+
+        enum CodingKeys: String, CodingKey {
+            case anisette, accounts, devices
+            case provisioningProfiles = "provisioning_profiles"
+        }
+    }
+
+    private struct ProfileSecrets: Codable {
+        /// The private key of the certificate of the profile, in PKCS#8 PEM.
+        var privateKey: String
+
+        enum CodingKeys: String, CodingKey {
+            case privateKey = "private_key"
+        }
     }
 
     private struct DeviceSecrets: Codable {
@@ -172,6 +189,25 @@ final class SecretStore: SigningKeyStore, AnisetteIdentityStore,
     /// the next time it installs a pairing file.
     func removePairingRecords() throws {
         try updateSecrets { $0.devices = nil }
+    }
+
+    // MARK: Imported profiles
+
+    /// The private key of the certificate of the imported profile `uuid`.
+    func profileKey(uuid: String) throws -> String? {
+        try withSecrets { $0.provisioningProfiles?[uuid]?.privateKey }
+    }
+
+    func saveProfileKey(_ key: String, uuid: String) throws {
+        try updateSecrets { secrets in
+            var profiles = secrets.provisioningProfiles ?? [:]
+            profiles[uuid] = ProfileSecrets(privateKey: key)
+            secrets.provisioningProfiles = profiles
+        }
+    }
+
+    func removeProfileKey(uuid: String) throws {
+        try updateSecrets { $0.provisioningProfiles?[uuid] = nil }
     }
 
     // MARK: Keychain

@@ -32,6 +32,16 @@ pub enum Signature<'a> {
         profiles: &'a BTreeMap<PathBuf, Profile>,
         entitlements: Option<&'a Path>,
     },
+    /// With an imported provisioning profile and the identity of one of its
+    /// certificates: each app keeps those of its entitlements that the
+    /// profile allows, with its app groups. The app embeds the profile, and
+    /// the others too if its App ID covers them. The entitlements of the
+    /// `entitlements` file are added to those of each app.
+    Profile {
+        identity: &'a SigningIdentity,
+        profile: &'a Profile,
+        entitlements: Option<&'a Path>,
+    },
     /// Without a certificate, each executable keeping its entitlements:
     /// only Macs run such apps.
     AdHoc,
@@ -39,7 +49,7 @@ pub enum Signature<'a> {
 
 /// Signs `app` and everything in it, replacing their signatures.
 pub fn sign(app: &Bundle, signature: &Signature<'_>) -> Result<(), Error> {
-    let mut bundles = BTreeMap::new();
+    let mut apps = Vec::new();
     for bundle in std::iter::once(app.clone()).chain(app.nested_apps()?) {
         let path = bundle
             .path
@@ -47,6 +57,18 @@ pub fn sign(app: &Bundle, signature: &Signature<'_>) -> Result<(), Error> {
             .unwrap_or(&bundle.path)
             .to_owned();
         let executable = entitlements::read(&bundle.executable()?)?;
+        apps.push((path, bundle, executable));
+    }
+    let app_groups = match signature {
+        Signature::Profile { profile, .. } => entitlements::AppGroups::new(
+            &profile.entitlements,
+            apps.iter().map(|(_, _, executable)| executable.as_ref()),
+        ),
+        _ => entitlements::AppGroups::default(),
+    };
+
+    let mut bundles = BTreeMap::new();
+    for (path, bundle, executable) in apps {
         let inputs = match signature {
             Signature::AdHoc => BundleInputs {
                 entitlements: executable.unwrap_or_default(),
@@ -80,6 +102,40 @@ pub fn sign(app: &Bundle, signature: &Signature<'_>) -> Result<(), Error> {
                     profile: Some(profile.data.clone()),
                 }
             }
+            Signature::Profile {
+                profile,
+                entitlements: file,
+                ..
+            } => {
+                let identifier = bundle.identifier()?;
+                let (mut entitlements, _) = entitlements::allowed_for_app(
+                    &profile.entitlements,
+                    &profile.team,
+                    &identifier,
+                    executable.as_ref(),
+                    &app_groups,
+                );
+                if let Some(file) = file {
+                    entitlements::add_file(
+                        &mut entitlements,
+                        file,
+                        &profile.entitlements,
+                    )?;
+                }
+                // iOS needs the profile in the app, even when its App ID is
+                // another one; an app extension it doesn't cover has none.
+                let embeds =
+                    path.as_os_str().is_empty() || profile.covers(&identifier);
+                if !embeds {
+                    // One left by an earlier signature would be another
+                    // team's.
+                    remove_profile(&bundle.path).map_err(Error::Removal)?;
+                }
+                BundleInputs {
+                    entitlements,
+                    profile: embeds.then(|| profile.data.clone()),
+                }
+            }
         };
         bundles.insert(path, inputs);
     }
@@ -87,7 +143,8 @@ pub fn sign(app: &Bundle, signature: &Signature<'_>) -> Result<(), Error> {
     let cms;
     let identity = match signature {
         Signature::AdHoc => apple_codesign_quick::SigningIdentity::AdHoc,
-        Signature::Team { identity, .. } => {
+        Signature::Team { identity, .. }
+        | Signature::Profile { identity, .. } => {
             // Apple's intermediate and root certificates come with the
             // signer.
             cms = RustCryptoCmsSigner::from_der(
@@ -109,6 +166,13 @@ pub fn sign(app: &Bundle, signature: &Signature<'_>) -> Result<(), Error> {
 /// replaces them.
 pub fn unsign(app: &Bundle) -> Result<(), Error> {
     remove_signature_files(&app.path).map_err(Error::Removal)
+}
+
+fn remove_profile(bundle: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(bundle.join("embedded.mobileprovision")) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        result => result,
+    }
 }
 
 fn remove_signature_files(dir: &Path) -> std::io::Result<()> {
@@ -140,7 +204,8 @@ mod tests {
 
     use super::*;
     use crate::testing::{
-        app, executable, executable_with, identity, profile, write_bundle,
+        ProfileFixture, app, executable, executable_with, identity, profile,
+        write_bundle,
     };
 
     /// `Example.app` with a signed extension, `Frameworks/F.framework` and
@@ -300,6 +365,81 @@ mod tests {
             entitlements: None,
         };
         assert!(matches!(sign(&app, &signature), Err(Error::Signature(_))));
+    }
+
+    #[test]
+    fn signs_with_an_imported_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = example(dir.path());
+        let identity = identity();
+        let extension = app.path.join("PlugIns/S.appex");
+        fs::write(extension.join("embedded.mobileprovision"), b"old").unwrap();
+        let mut fixture = ProfileFixture::new("TEAM000001", "com.profile");
+        fixture.entitlements.insert(
+            "keychain-access-groups".to_owned(),
+            Value::Array(vec!["TEAM000001.*".into()]),
+        );
+        let profile = Profile::parse(fixture.build()).unwrap();
+        let signature = Signature::Profile {
+            identity: &identity,
+            profile: &profile,
+            entitlements: None,
+        };
+        sign(&app, &signature).unwrap();
+
+        // The app keeps its identifier, with the App ID of the profile.
+        let entitlements = read(&app.path, "Example").unwrap();
+        assert_eq!(
+            entitlements["application-identifier"],
+            Value::from("TEAM000001.com.profile")
+        );
+        assert!(app.path.join("embedded.mobileprovision").exists());
+        let entitlements = read(&extension, "S").unwrap();
+        assert_eq!(
+            entitlements["keychain-access-groups"],
+            Value::Array(vec!["TEAM000001.shared".into()])
+        );
+        assert!(!extension.join("embedded.mobileprovision").exists());
+
+        // A wildcard App ID covers the extension, which gets its own.
+        let profile =
+            Profile::parse(crate::testing::profile("TEAM000001", "*")).unwrap();
+        let file = dir.path().join("custom.plist");
+        plist::to_file_xml(
+            &file,
+            &Dictionary::from_iter([(
+                "get-task-allow".to_owned(),
+                Value::from(false),
+            )]),
+        )
+        .unwrap();
+        let signature = Signature::Profile {
+            identity: &identity,
+            profile: &profile,
+            entitlements: Some(&file),
+        };
+        sign(&app, &signature).unwrap();
+        let entitlements = read(&extension, "S").unwrap();
+        assert_eq!(
+            entitlements["application-identifier"],
+            Value::from("TEAM000001.com.example.app.share")
+        );
+        assert_eq!(entitlements["get-task-allow"], Value::from(false));
+        assert!(!entitlements.contains_key("keychain-access-groups"));
+        assert!(extension.join("embedded.mobileprovision").exists());
+
+        // The extension's profile can't be removed from a file.
+        fs::remove_file(extension.join("embedded.mobileprovision")).unwrap();
+        fs::create_dir(extension.join("embedded.mobileprovision")).unwrap();
+        let profile =
+            Profile::parse(crate::testing::profile("TEAM000001", "com.p"))
+                .unwrap();
+        let signature = Signature::Profile {
+            identity: &identity,
+            profile: &profile,
+            entitlements: None,
+        };
+        assert!(matches!(sign(&app, &signature), Err(Error::Removal(_))));
     }
 
     #[test]
