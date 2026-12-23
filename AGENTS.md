@@ -136,7 +136,8 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
 - `sideroad_auth`: remote Anisette client, GrandSlam sign-in, two-factor codes,
   tokens.
 - `sideroad_developer`: typed developer API client.
-- `sideroad_signing`: bundle model, App ID and app group plan, signing, tweaks.
+- `sideroad_signing`: bundle model, App ID and app group plan, signing, tweaks,
+  imported provisioning profiles.
 - `sideroad_device`: devices through usbmuxd, installation, pairing.
 - `sideroad_ffi`: the stateless interface of the app (UniFFI), the only crate
   that picks a runtime.
