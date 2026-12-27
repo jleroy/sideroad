@@ -100,6 +100,8 @@ pub struct LoadCommandEdits {
     pub changed_kinds: BTreeMap<String, DependencyKind>,
     /// Dependencies to drop, by their install name before any rewrite.
     pub removed_dependencies: BTreeSet<String>,
+    /// New `LC_ID_DYLIB` install name, for a library that has one.
+    pub install_name: Option<String>,
 }
 
 impl Slice {
@@ -177,6 +179,14 @@ impl Slice {
             let kind = DependencyKind::from_command(command.command);
             match (command.command, kind) {
                 (LC_CODE_SIGNATURE, _) => code_signature = Some(command.data.to_vec()),
+                (LC_ID_DYLIB, _) => commands.push(match &edits.install_name {
+                    Some(name) => {
+                        // Checks that the command holds its fixed fields.
+                        read_string(command.data, DYLIB_COMMAND_LEN)?;
+                        command_with_string(&command.data[..DYLIB_COMMAND_LEN], name, alignment)
+                    }
+                    None => command.data.to_vec(),
+                }),
                 (_, Some(_)) => {
                     let path = read_string(command.data, DYLIB_COMMAND_LEN)?;
                     if edits.removed_dependencies.contains(path) {
@@ -382,6 +392,36 @@ mod tests {
             "@rpath/CydiaSubstrate.framework/CydiaSubstrate"
         );
         assert_eq!(slice.load_commands().len(), 2);
+    }
+
+    #[test]
+    fn install_name_is_changed() {
+        let mut slice = executable(CONTENT_OFFSET);
+        let end = slice.header.commands_end;
+        let mut fields = [0; DYLIB_COMMAND_LEN];
+        LittleEndian::write_u32(&mut fields, LC_ID_DYLIB);
+        let command = command_with_string(&fields, "/usr/local/lib/libkit.dylib", 8);
+        slice.data[end..end + command.len()].copy_from_slice(&command);
+        LittleEndian::write_u32(&mut slice.data[16..], 3);
+        let commands_len = (end + command.len() - 32) as u32;
+        LittleEndian::write_u32(&mut slice.data[20..], commands_len);
+        let mut slice = Slice::parse(slice.into_data()).unwrap();
+
+        slice.edit_load_commands(&tweak()).unwrap();
+        assert_eq!(
+            slice.install_name().unwrap().as_deref(),
+            Some("/usr/local/lib/libkit.dylib")
+        );
+        let edits = LoadCommandEdits {
+            install_name: Some(String::from("@rpath/Kit.framework/Kit")),
+            ..LoadCommandEdits::default()
+        };
+        slice.edit_load_commands(&edits).unwrap();
+        assert_eq!(
+            slice.install_name().unwrap().as_deref(),
+            Some("@rpath/Kit.framework/Kit")
+        );
+        assert_eq!(slice.load_commands().len(), 5);
     }
 
     #[test]

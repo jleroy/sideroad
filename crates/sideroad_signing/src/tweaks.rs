@@ -1,9 +1,10 @@
 //! Tweaks: libraries, frameworks, bundles and app extensions added to an
-//! app, alone or in a Debian package (`.deb`). The app loads them at launch
-//! through ElleKit, which replaces Cydia Substrate.
+//! app, alone or in a Debian package (`.deb`). The app loads them at launch,
+//! with ElleKit in place of Cydia Substrate for the tweaks that use it.
 
 mod deb;
 
+use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -26,28 +27,43 @@ pub enum Error {
 }
 
 /// ElleKit, packaged as Cydia Substrate so that tweaks find it.
+// Built from https://github.com/tealbathingsuit/ellekit at 1017a0d
+// (version 1.2) for iOS 15 and later, arm64 and arm64e, with the install
+// name `@rpath/CydiaSubstrate.framework/CydiaSubstrate`. BSD license:
+// `ellekit.LICENSE`.
 const ELLEKIT: &[u8] = include_bytes!("tweaks/ellekit.deb");
 
-/// Where tweaks link Cydia Substrate, on jailbroken devices.
-const SUBSTRATE: &str =
-    "/Library/Frameworks/CydiaSubstrate.framework/CydiaSubstrate";
+/// Where tweaks link Cydia Substrate on jailbroken devices, rootful or
+/// rootless.
+const SUBSTRATE: &[&str] = &[
+    "/Library/Frameworks/CydiaSubstrate.framework/CydiaSubstrate",
+    "/var/jb/Library/Frameworks/CydiaSubstrate.framework/CydiaSubstrate",
+    "/usr/lib/libsubstrate.dylib",
+    "/var/jb/usr/lib/libsubstrate.dylib",
+    "@rpath/libsubstrate.dylib",
+];
 const BUNDLED_SUBSTRATE: &str =
     "@rpath/CydiaSubstrate.framework/CydiaSubstrate";
 
-/// Adds `tweaks` to `app`, with ElleKit. Does nothing without tweaks.
+/// Adds `tweaks` to `app`, and ElleKit if one of them uses Cydia Substrate.
 pub fn inject(app: &Bundle, tweaks: &[PathBuf]) -> Result<(), Error> {
     if tweaks.is_empty() {
         return Ok(());
     }
     let work = tempfile::tempdir()?;
-    let ellekit = work.path().join("ellekit.deb");
-    fs::write(&ellekit, ELLEKIT)?;
     let injector = Injector {
         app,
         frameworks: app.path.join("Frameworks"),
+        uses_substrate: Cell::new(false),
     };
-    for tweak in std::iter::once(&ellekit).chain(tweaks) {
+    for tweak in tweaks {
         injector.add(tweak, work.path())?;
+    }
+    // The tweaks load ElleKit before them, as their dependency.
+    if injector.uses_substrate.get() {
+        let ellekit = work.path().join("ellekit.deb");
+        fs::write(&ellekit, ELLEKIT)?;
+        injector.add(&ellekit, work.path())?;
     }
     Ok(())
 }
@@ -55,6 +71,8 @@ pub fn inject(app: &Bundle, tweaks: &[PathBuf]) -> Result<(), Error> {
 struct Injector<'a> {
     app: &'a Bundle,
     frameworks: PathBuf,
+    /// Whether a tweak added so far links Cydia Substrate.
+    uses_substrate: Cell<bool>,
 }
 
 impl Injector<'_> {
@@ -117,8 +135,9 @@ impl Injector<'_> {
         let name = file_name(library)?;
         let copy = self.frameworks.join(&name);
         fs::copy(library, &copy)?;
-        bundle_substrate(&copy)?;
-        self.link(&format!("@rpath/{name}"))
+        let install_name = format!("@rpath/{name}");
+        self.prepare(&copy, &install_name)?;
+        self.link(&install_name)
     }
 
     fn add_bundle(&self, source: &Path) -> Result<(), Error> {
@@ -133,9 +152,10 @@ impl Injector<'_> {
             let framework = Bundle::open(&destination)?;
             let executable = framework.executable()?;
             if executable.is_file() {
-                bundle_substrate(&executable)?;
                 let executable_name = file_name(&executable)?;
-                self.link(&format!("@rpath/{name}/{executable_name}"))?;
+                let install_name = format!("@rpath/{name}/{executable_name}");
+                self.prepare(&executable, &install_name)?;
+                self.link(&install_name)?;
             }
         }
         Ok(())
@@ -153,19 +173,35 @@ impl Injector<'_> {
         };
         edit(&self.app.executable()?, &edits)
     }
-}
 
-/// Points `binary` to the Cydia Substrate in the app, which is ElleKit.
-fn bundle_substrate(binary: &Path) -> Result<(), Error> {
-    let edits = LoadCommandEdits {
-        changed_dependencies: [(
-            SUBSTRATE.to_owned(),
-            BUNDLED_SUBSTRATE.to_owned(),
-        )]
-        .into(),
-        ..LoadCommandEdits::default()
-    };
-    edit(binary, &edits)
+    /// Gives the library `binary` the install name the app loads it with,
+    /// and points it to the Cydia Substrate in the app, which is ElleKit.
+    /// The dyld of iOS refuses a library whose install name doesn't end
+    /// like the path it was loaded from, in apps without `get-task-allow`.
+    fn prepare(&self, binary: &Path, install_name: &str) -> Result<(), Error> {
+        let invalid = |e| Error::Executable(binary.to_owned(), e);
+        let mut file =
+            macho::MachO::parse(&fs::read(binary)?).map_err(invalid)?;
+        for slice in file.slices() {
+            let dependencies = slice.dependencies().map_err(invalid)?;
+            if dependencies.iter().any(|d| {
+                d.path == BUNDLED_SUBSTRATE || SUBSTRATE.contains(&&*d.path)
+            }) {
+                self.uses_substrate.set(true);
+            }
+        }
+        let edits = LoadCommandEdits {
+            changed_dependencies: SUBSTRATE
+                .iter()
+                .map(|path| (path.to_string(), BUNDLED_SUBSTRATE.to_owned()))
+                .collect(),
+            install_name: Some(install_name.to_owned()),
+            ..LoadCommandEdits::default()
+        };
+        file.edit_load_commands(&edits).map_err(invalid)?;
+        fs::write(binary, file.into_bytes().map_err(invalid)?)?;
+        Ok(())
+    }
 }
 
 fn edit(binary: &Path, edits: &LoadCommandEdits) -> Result<(), Error> {
@@ -218,13 +254,18 @@ mod tests {
             .collect()
     }
 
-    /// `executable()` linked to Cydia Substrate where jailbreaks put it.
-    fn tweak_binary() -> Vec<u8> {
+    fn install_name(binary: &Path) -> Option<String> {
+        let file = macho::MachO::parse(&fs::read(binary).unwrap()).unwrap();
+        file.slices()[0].install_name().unwrap()
+    }
+
+    /// `executable()` linked to Cydia Substrate at `substrate`.
+    fn tweak_binary(substrate: &str) -> Vec<u8> {
         let mut file = macho::MachO::parse(&executable()).unwrap();
         let edits = LoadCommandEdits {
             dependencies: vec![Dependency {
                 kind: DependencyKind::Load,
-                path: SUBSTRATE.to_owned(),
+                path: substrate.to_owned(),
             }],
             ..LoadCommandEdits::default()
         };
@@ -237,13 +278,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let app = app(&dir.path().join("app"));
         let library = dir.path().join("Tweak.dylib");
-        fs::write(&library, tweak_binary()).unwrap();
+        fs::write(&library, tweak_binary(SUBSTRATE[0])).unwrap();
         let framework = write_bundle(
             dir.path(),
             "Kit.framework",
             &[("CFBundleExecutable", "Kit")],
         );
-        fs::write(framework.path.join("Kit"), tweak_binary()).unwrap();
+        fs::write(framework.path.join("Kit"), tweak_binary(SUBSTRATE[3]))
+            .unwrap();
         std::os::unix::fs::symlink("Kit", framework.path.join("Alias"))
             .unwrap();
         let resources = dir.path().join("Res.bundle");
@@ -269,10 +311,15 @@ mod tests {
         assert_eq!(
             linked,
             [
-                BUNDLED_SUBSTRATE,
                 "@rpath/Tweak.dylib",
-                "@rpath/Kit.framework/Kit"
+                "@rpath/Kit.framework/Kit",
+                BUNDLED_SUBSTRATE,
             ]
+        );
+        let ellekit = app.path.join("Frameworks/CydiaSubstrate.framework");
+        assert_eq!(
+            install_name(&ellekit.join("CydiaSubstrate")).as_deref(),
+            Some(BUNDLED_SUBSTRATE)
         );
         let copied = app.path.join("Frameworks/Tweak.dylib");
         assert_eq!(dependencies(&copied), [BUNDLED_SUBSTRATE]);
@@ -281,6 +328,37 @@ mod tests {
         assert!(fs::read_link(kit.join("Alias")).is_ok());
         assert!(app.path.join("Res.bundle/Info.plist").is_file());
         assert!(app.path.join("PlugIns/Ext.appex/Info.plist").is_file());
+    }
+
+    #[test]
+    fn adds_ellekit_only_for_tweaks_using_substrate() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = app(&dir.path().join("app"));
+        let library = dir.path().join("Tweak.dylib");
+        fs::write(&library, tweak_binary("/usr/lib/libz.1.dylib")).unwrap();
+
+        inject(&app, &[library]).unwrap();
+
+        let linked = dependencies(&app.executable().unwrap());
+        assert_eq!(linked, ["@rpath/Tweak.dylib"]);
+        assert!(
+            !app.path
+                .join("Frameworks/CydiaSubstrate.framework")
+                .exists()
+        );
+    }
+
+    #[test]
+    fn adds_ellekit_for_rootless_tweaks() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = app(&dir.path().join("app"));
+        let library = dir.path().join("Tweak.dylib");
+        fs::write(&library, tweak_binary(BUNDLED_SUBSTRATE)).unwrap();
+
+        inject(&app, &[library]).unwrap();
+
+        let linked = dependencies(&app.executable().unwrap());
+        assert_eq!(linked, ["@rpath/Tweak.dylib", BUNDLED_SUBSTRATE]);
     }
 
     #[test]
