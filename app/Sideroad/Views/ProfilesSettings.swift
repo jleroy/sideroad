@@ -6,6 +6,9 @@ import UniformTypeIdentifiers
 struct ProfilesSettings: View {
     @Bindable var model: ProfilesModel
     @State private var profileToRemove: ProfilesModel.SavedProfile?
+    @State private var profileToRename: ProfilesModel.SavedProfile?
+    @State private var profileToRestore: ProfilesModel.SavedProfile?
+    @State private var newName = ""
     /// Height of the details of the selected profile with at most
     /// `visibleDevices` devices, which the tab grows to.
     @State private var detailHeight: CGFloat = 0
@@ -18,7 +21,7 @@ struct ProfilesSettings: View {
             VStack(spacing: 0) {
                 List(selection: $model.selectedID) {
                     ForEach(model.profiles) { profile in
-                        ProfileRow(profile: profile.info)
+                        ProfileRow(profile: profile)
                             .tag(profile.id)
                     }
                 }
@@ -67,13 +70,20 @@ struct ProfilesSettings: View {
 
             Group {
                 if let profile = model.selectedProfile {
-                    ProfileDetail(profile: profile.info)
+                    ProfileDetail(
+                        profile: profile,
+                        rename: {
+                            newName = profile.name
+                            profileToRename = profile
+                        },
+                        restoreName: { profileToRestore = profile }
+                    )
                         .scrollDisabled(
                             profile.info.devices.count <= Self.visibleDevices
                         )
                         .background {
                             ProfileDetail(
-                                profile: profile.info,
+                                profile: profile,
                                 deviceLimit: Self.visibleDevices
                             )
                             .scrollDisabled(true)
@@ -112,7 +122,7 @@ struct ProfilesSettings: View {
             ImportProfileSheet(model: model)
         }
         .confirmationDialog(
-            "Remove “\(profileToRemove?.info.name ?? "")” from This Mac?",
+            "Remove “\(profileToRemove?.name ?? "")” from This Mac?",
             isPresented: Binding(
                 get: { profileToRemove != nil },
                 set: { if !$0 { profileToRemove = nil } }
@@ -133,6 +143,36 @@ struct ProfilesSettings: View {
         } message: { _ in
             Text("Apps already installed with this profile keep working until it expires.")
         }
+        .confirmationDialog(
+            "Restore the original name of the profile?",
+            isPresented: Binding(
+                get: { profileToRestore != nil },
+                set: { if !$0 { profileToRestore = nil } }
+            ),
+            presenting: profileToRestore
+        ) { profile in
+            Button("Restore") {
+                model.rename(profile.id, to: nil)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { profile in
+            Text("The profile will be named “\(profile.info.name)” again.")
+        }
+        .alert(
+            "Rename Profile",
+            isPresented: Binding(
+                get: { profileToRename != nil },
+                set: { if !$0 { profileToRename = nil } }
+            ),
+            presenting: profileToRename
+        ) { profile in
+            TextField("Name", text: $newName, prompt: Text(profile.info.name))
+            Button("Rename") {
+                model.rename(profile.id, to: newName)
+            }
+            .keyboardShortcut(.defaultAction)
+            Button("Cancel", role: .cancel) {}
+        }
         .alert(
             model.presentedError?.title ?? "",
             isPresented: Binding(
@@ -149,13 +189,13 @@ struct ProfilesSettings: View {
 }
 
 private struct ProfileRow: View {
-    let profile: ProfileInfo
+    let profile: ProfilesModel.SavedProfile
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(profile.name)
                 .lineLimit(1)
-            Text("\(profile.teamName) (\(profile.teamId))")
+            Text("\(profile.info.teamName) (\(profile.info.teamId))")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -165,13 +205,32 @@ private struct ProfileRow: View {
 }
 
 private struct ProfileDetail: View {
-    let profile: ProfileInfo
+    private let saved: ProfilesModel.SavedProfile
     /// Number of devices listed, all if nil.
-    var deviceLimit: Int?
+    private let deviceLimit: Int?
+    private let rename: () -> Void
+    private let restoreName: () -> Void
+
+    init(
+        profile: ProfilesModel.SavedProfile,
+        deviceLimit: Int? = nil,
+        rename: @escaping () -> Void = {},
+        restoreName: @escaping () -> Void = {}
+    ) {
+        saved = profile
+        self.deviceLimit = deviceLimit
+        self.rename = rename
+        self.restoreName = restoreName
+    }
+
+    private var profile: ProfileInfo { saved.info }
 
     var body: some View {
         Form {
             Section {
+                if saved.customName != nil {
+                    LabeledContent("Name", value: profile.name)
+                }
                 LabeledContent("Team", value: "\(profile.teamName) (\(profile.teamId))")
                 LabeledContent("App ID") {
                     Text(profile.appIdentifier == "*"
@@ -195,7 +254,17 @@ private struct ProfileDetail: View {
                         .textSelection(.enabled)
                 }
             } header: {
-                Text(profile.name)
+                HStack(spacing: 4) {
+                    Text(saved.name)
+                    Button("Rename Profile", systemImage: "pencil", action: rename)
+                        .help("Rename Profile")
+                    if saved.customName != nil {
+                        Button("Restore Original Name", systemImage: "arrow.uturn.backward", action: restoreName)
+                            .help("Restore Original Name")
+                    }
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
             }
             if !profile.allDevices, !profile.devices.isEmpty {
                 Section("Allowed Devices") {

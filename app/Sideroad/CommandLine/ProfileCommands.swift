@@ -8,6 +8,7 @@ struct ProfilesCommand: AsyncParsableCommand {
         subcommands: [
             ListProfilesCommand.self,
             ImportProfileCommand.self,
+            RenameProfileCommand.self,
             RemoveProfileCommand.self,
         ],
         defaultSubcommand: ListProfilesCommand.self
@@ -23,7 +24,7 @@ struct ListProfilesCommand: AsyncParsableCommand {
     @MainActor
     func run() async throws {
         let profiles = ProfilesModel(secrets: AccountsModel().secrets)
-        printProfiles(profiles.profiles.map(\.info))
+        printProfiles(profiles.profiles)
     }
 }
 
@@ -69,7 +70,7 @@ struct ImportProfileCommand: AsyncParsableCommand {
         } catch {
             throw CommandFailure(title: title, error: error)
         }
-        printProfiles([info])
+        printProfiles(profiles.profiles.filter { $0.id == info.uuid })
     }
 
     /// Reads a password in the terminal, without showing it.
@@ -80,6 +81,39 @@ struct ImportProfileCommand: AsyncParsableCommand {
         }
         defer { buffer.withUnsafeMutableBufferPointer { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) } }
         return String(cString: line)
+    }
+}
+
+struct RenameProfileCommand: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "rename",
+        abstract: "Rename a provisioning profile in Sideroad."
+    )
+
+    @Argument(help: "ID of the provisioning profile: see 'sideroad profiles'.")
+    var id: String
+
+    @Argument(help: "The new name of the profile.")
+    var name: String?
+
+    @Flag(help: "Restore the original name of the profile.")
+    var reset = false
+
+    func validate() throws {
+        if reset, name != nil {
+            throw ValidationError("Give either a new name or --reset, not both.")
+        }
+        if !reset, name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
+            throw ValidationError("Give the new name of the profile, or --reset.")
+        }
+    }
+
+    @MainActor
+    func run() async throws {
+        let profiles = ProfilesModel(secrets: AccountsModel().secrets)
+        let profile = try findProfile(id, in: profiles)
+        profiles.rename(profile.id, to: reset ? nil : name)
+        printProfiles(profiles.profiles.filter { $0.id == profile.id })
     }
 }
 
@@ -95,9 +129,7 @@ struct RemoveProfileCommand: AsyncParsableCommand {
     @MainActor
     func run() async throws {
         let profiles = ProfilesModel(secrets: AccountsModel().secrets)
-        guard let profile = profiles.profiles.first(where: { $0.id.caseInsensitiveCompare(id) == .orderedSame }) else {
-            throw CommandFailure("No provisioning profile has the ID \(id): see 'sideroad profiles'.")
-        }
+        let profile = try findProfile(id, in: profiles)
         do {
             try profiles.remove(profile)
         } catch {
@@ -106,20 +138,30 @@ struct RemoveProfileCommand: AsyncParsableCommand {
                 error: error
             )
         }
-        print("Removed “\(profile.info.name)”.")
+        print("Removed “\(profile.name)”.")
     }
 }
 
-private func printProfiles(_ profiles: [ProfileInfo]) {
+@MainActor
+private func findProfile(_ id: String, in profiles: ProfilesModel) throws -> ProfilesModel.SavedProfile {
+    guard let profile = profiles.profiles.first(where: { $0.id.caseInsensitiveCompare(id) == .orderedSame }) else {
+        throw CommandFailure("No provisioning profile has the ID \(id): see 'sideroad profiles'.")
+    }
+    return profile
+}
+
+@MainActor
+private func printProfiles(_ profiles: [ProfilesModel.SavedProfile]) {
     printTable(
         ["ID", "Name", "Team", "Expires", "Devices"],
         profiles.map { profile in
-            [
-                profile.uuid,
+            let info = profile.info
+            return [
+                info.uuid,
                 profile.name,
-                "\(profile.teamName) (\(profile.teamId))",
-                profile.expiration?.formatted(date: .abbreviated, time: .omitted) ?? "",
-                profile.allDevices ? "all" : String(profile.devices.count),
+                "\(info.teamName) (\(info.teamId))",
+                info.expiration?.formatted(date: .abbreviated, time: .omitted) ?? "",
+                info.allDevices ? "all" : String(info.devices.count),
             ]
         }
     )

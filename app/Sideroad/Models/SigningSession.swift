@@ -26,6 +26,13 @@ final class SigningSession {
     /// the app, once read.
     private(set) var profileChanges: ProfileChanges?
     private var profileChangesID: String?
+    private var isReadingProfileChanges = false
+
+    /// Whether the changes of the profile `id` are read, so that they are
+    /// shown before the app is signed.
+    func hasReadProfileChanges(of id: String?) -> Bool {
+        profileChangesID == id && !isReadingProfileChanges
+    }
     private(set) var phase = Phase.idle
     /// Entitlements in the chosen entitlements file.
     private(set) var entitlementKeys: [String] = []
@@ -49,7 +56,9 @@ final class SigningSession {
 
     init(opened: OpenedPackage) {
         self.opened = opened
-        self.options = opened.package.defaultOptions()
+        var options = opened.package.defaultOptions()
+        options.mode = .preferred
+        self.options = options
         if let path = options.entitlementsPath {
             entitlementKeys = (try? Self.entitlementKeys(at: URL(filePath: path))) ?? []
         }
@@ -277,11 +286,16 @@ final class SigningSession {
         guard profile?.id != profileChangesID else { return }
         profileChangesID = profile?.id
         profileChanges = nil
-        guard let profile else { return }
+        guard let profile else {
+            isReadingProfileChanges = false
+            return
+        }
+        isReadingProfileChanges = true
         let changes = try? await opened.package.profileChanges(profile: profile.data)
         // Another profile may have been chosen meanwhile.
         if profileChangesID == profile.id {
             profileChanges = changes
+            isReadingProfileChanges = false
         }
     }
 
