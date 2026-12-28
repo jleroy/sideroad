@@ -46,6 +46,10 @@ impl Session {
             .get("resultCode")
             .and_then(Value::as_signed_integer)
             .unwrap_or(0);
+        // Apple's answer when the session has expired.
+        if code == 1100 {
+            return Err(Error::SessionExpired);
+        }
         if code != 0 {
             let message = ["userString", "resultString"]
                 .iter()
@@ -83,6 +87,10 @@ mod tests {
             error.await,
             Err(Error::Apple { code: 9, message }) if message == "Other"
         ));
+
+        server.fail_qh65b2(1100, Some("Your session has expired."), None);
+        let error = session.qh65b2::<Empty>("listTeams.action", None);
+        assert!(matches!(error.await, Err(Error::SessionExpired)));
     }
 
     #[tokio::test]

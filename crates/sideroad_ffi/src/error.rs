@@ -281,7 +281,7 @@ impl From<sideroad_developer::Error> for SideroadError {
             Error::Http {
                 status: 502 | 503 | 504,
             } => Self::AppleUnavailable,
-            Error::Apple { code: 1100, .. } => Self::SessionExpired,
+            Error::SessionExpired => Self::SessionExpired,
             Error::Apple { code: 9120, .. } => Self::AppIdLimitReached {
                 team_id: String::new(),
                 team_name: None,

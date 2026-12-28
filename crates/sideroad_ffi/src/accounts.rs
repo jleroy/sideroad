@@ -110,15 +110,10 @@ impl Backend {
         )
     }
 
-    /// Opens a developer session, which lists the teams to test it: Apple
-    /// is known to answer error 1100 there when the session has expired.
-    async fn open_session(
-        &self,
-        account: &AccountCredentials,
-    ) -> Result<Session> {
-        let session = self.session(&account.adsid, &account.gs_token);
-        session.teams().await?;
-        Ok(session)
+    /// A developer session of the account, not tested: its requests fail
+    /// with `SessionExpired` if it has expired.
+    fn account_session(&self, account: &AccountCredentials) -> Session {
+        self.session(&account.adsid, &account.gs_token)
     }
 
     /// Opens a developer session and checks that the account is still a
@@ -414,7 +409,7 @@ impl Backend {
         team_id: String,
     ) -> Result<AppIdList> {
         runtime::spawn(async move {
-            let session = self.open_session(&account).await?;
+            let session = self.account_session(&account);
             let team = TeamId(team_id);
             let (app_ids, quota) = futures::join!(
                 session.app_ids(&team),
@@ -461,7 +456,7 @@ impl Backend {
         app_id: String,
     ) -> Result<()> {
         runtime::spawn(async move {
-            let session = self.open_session(&account).await?;
+            let session = self.account_session(&account);
             let (team, app_id) = (TeamId(team_id), AppIdId(app_id));
             session.delete_app_id(&team, &app_id).await?;
             Ok(())
@@ -476,7 +471,7 @@ impl Backend {
         team_id: String,
     ) -> Result<Vec<RegisteredDevice>> {
         runtime::spawn(async move {
-            let session = self.open_session(&account).await?;
+            let session = self.account_session(&account);
             let team = TeamId(team_id);
             let (devices, expirations) = futures::join!(
                 session.devices(&team),
@@ -521,7 +516,7 @@ impl Backend {
         keys: Arc<dyn SigningKeyStore>,
     ) -> Result<Vec<CertificateInfo>> {
         runtime::spawn(async move {
-            let session = self.open_session(&account).await?;
+            let session = self.account_session(&account);
             let team = TeamId(team_id.clone());
             let certificates = session.certificates(&team).await?;
             let local_id = keys
@@ -555,7 +550,7 @@ impl Backend {
         id: String,
     ) -> Result<()> {
         runtime::spawn(async move {
-            let session = self.open_session(&account).await?;
+            let session = self.account_session(&account);
             let (team, id) = (TeamId(team_id), CertificateId(id));
             session.revoke_certificate(&team, &id).await?;
             Ok(())

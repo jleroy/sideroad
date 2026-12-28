@@ -22,6 +22,10 @@ pub enum Error {
     Parsing(String),
     #[error("Apple refused the request ({code}): {message}")]
     Apple { code: i64, message: String },
+    /// The session of the account has expired, as when its Anisette
+    /// identity changed: the account must sign in again.
+    #[error("The session of the account has expired")]
+    SessionExpired,
 }
 
 fn parsing(error: impl ToString) -> Error {
@@ -68,6 +72,10 @@ struct ErrorDetail {
     /// Missing from some errors, such as `FORBIDDEN_ERROR`.
     #[serde(default)]
     result_code: i64,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    code: String,
     detail: Option<String>,
     title: Option<String>,
 }
@@ -132,6 +140,10 @@ impl Session {
         if let Ok(errors) = serde_json::from_value::<Errors>(value.clone())
             && let Some(error) = errors.errors.into_iter().next()
         {
+            // Unlike QH65B2, v1 gives no result code for an expired session.
+            if error.status == "401" && error.code == "NOT_AUTHORIZED" {
+                return Err(Error::SessionExpired);
+            }
             return Err(Error::Apple {
                 code: error.result_code,
                 message: error.detail.or(error.title).unwrap_or_default(),
@@ -247,15 +259,24 @@ mod tests {
     async fn reports_the_errors_of_apple() {
         let server = FakeDeveloper::start().await;
         server.fail_with(json!({ "errors": [{
-            "id": "1", "status": "401", "code": "UNAUTHORIZED",
-            "resultCode": 1100, "detail": "Your session has expired.",
+            "id": "1", "status": "409", "code": "ENTITY_ERROR",
+            "resultCode": 9401, "detail": "An attribute value is invalid.",
         }]}));
         let error = server.session().delete(&server.team(), "x/1").await;
         assert!(matches!(
             error,
-            Err(Error::Apple { code: 1100, message })
-                if message == "Your session has expired."
+            Err(Error::Apple { code: 9401, message })
+                if message == "An attribute value is invalid."
         ));
+
+        // As Apple answers when the session has expired.
+        server.fail_with(json!({ "errors": [{
+            "id": "1", "status": "401", "code": "NOT_AUTHORIZED",
+            "title": "Authentication failed",
+            "detail": "Your session has expired. Please log in.",
+        }]}));
+        let error = server.session().delete(&server.team(), "x/1").await;
+        assert!(matches!(error, Err(Error::SessionExpired)));
 
         // Some errors have neither a result code nor a detail.
         server.fail_with(json!({ "errors": [{ "title": "Forbidden" }]}));
