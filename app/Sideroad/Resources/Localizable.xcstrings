@@ -278,6 +278,16 @@
         }
       }
     },
+    "Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte"
+          }
+        }
+      }
+    },
     "Accounts" : {
       "localizations" : {
         "fr" : {
@@ -1922,6 +1932,16 @@
         }
       }
     },
+    "Please sign in again to your Apple Accounts." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veuillez vous reconnecter à vos comptes Apple."
+          }
+        }
+      }
+    },
     "Profile" : {
       "localizations" : {
         "fr" : {
@@ -2342,6 +2362,16 @@
         }
       }
     },
+    "Show Accounts" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les comptes"
+          }
+        }
+      }
+    },
     "Show App IDs…" : {
       "localizations" : {
         "fr" : {
@@ -2455,6 +2485,16 @@
         }
       }
     },
+    "Sign in again if the session of this account has expired." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnectez-vous si la session de ce compte a expiré."
+          }
+        }
+      }
+    },
     "Sign In Again…" : {
       "localizations" : {
         "fr" : {
@@ -2521,6 +2561,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signer sans certificat, pour les appareils jailbreakés."
+          }
+        }
+      }
+    },
+    "Sign-in" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion"
           }
         }
       }
@@ -2621,6 +2671,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les données Anisette n’ont pas pu être réinitialisées."
+          }
+        }
+      }
+    },
+    "The Anisette data has been reset." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les données Anisette ont été réinitialisées."
           }
         }
       }

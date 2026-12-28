@@ -33,6 +33,19 @@ final class AccountsModel {
 
     var presentedError: PresentedError?
 
+    /// Whether to tell that the Anisette data was reset by an update of
+    /// Sideroad, until the main window tells it. Kept in the user defaults:
+    /// the reset may happen in the command-line mode.
+    var showsAnisetteResetNotice = false {
+        didSet {
+            defaults.set(showsAnisetteResetNotice ? true : nil, forKey: DefaultsKey.anisetteDataWasReset)
+        }
+    }
+
+    /// Whether the settings must show the accounts, asked from the main
+    /// window.
+    var showsAccountsSettings = false
+
     /// Talks to Apple; replaced when the Anisette server changes or its data
     /// is reset.
     private(set) var backend: Backend
@@ -43,6 +56,7 @@ final class AccountsModel {
         static let defaultAccountID = "defaultAccountID"
         static let defaultTeamID = "defaultTeamID"
         static let anisetteServer = "anisetteServer"
+        static let anisetteDataWasReset = "anisetteDataWasReset"
     }
 
     private let defaults = UserDefaults.standard
@@ -62,6 +76,29 @@ final class AccountsModel {
             ?? (try! Self.backend(server: nil, secrets: secrets))
         load()
         selectedID = accounts.first?.id
+        resetOutdatedAnisetteData()
+        showsAnisetteResetNotice = !accounts.isEmpty
+            && defaults.bool(forKey: DefaultsKey.anisetteDataWasReset)
+    }
+
+    /// Forgets the Anisette identity provisioned by an older version of
+    /// Sideroad, which Apple may refuse, and tells that the accounts must
+    /// sign in again: Apple expires their sessions. Without accounts, the
+    /// backend replaces the identity by itself at its next use.
+    private func resetOutdatedAnisetteData() {
+        guard !accounts.isEmpty else { return }
+        do {
+            guard try secrets.removeOutdatedAnisetteIdentity() else { return }
+        } catch {
+            Logger.accounts.error("Cannot reset the Anisette data: \(error)")
+            return
+        }
+        defaults.set(true, forKey: DefaultsKey.anisetteDataWasReset)
+        if SideroadCommand.isRequested(by: CommandLine.arguments) {
+            let message = "The Anisette data was reset: sign in again to "
+                + "your Apple Accounts in the app.\n"
+            FileHandle.standardError.write(Data(message.utf8))
+        }
     }
 
     // MARK: Saving

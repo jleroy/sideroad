@@ -106,14 +106,13 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
 
 - English: title case for buttons and menus, sentence case elsewhere. Field and
   button names in quotes: “Edit…”.
-- French: « Veuillez … puis réessayer. » (no comma before « puis »). Guillemets
-  « » with no-break spaces (U+00A0) inside, a narrow no-break space (U+202F)
-  before `?`, `!`, `:` and `;`.
+- French: guillemets (« ») with no-break spaces (U+00A0) inside, a narrow
+  no-break space (U+202F) before `?`, `!`, `:` and `;`.
 - "Anisette" is capitalized. App ID is « identifiant d'app » in French.
 
 ## Apple APIs
 
-- **Developer API: always prefer v1**
+- **Xcode API: always prefer v1**
   (`https://developerservices2.apple.com/services/v1/…`). Use the old QH65B2 API
   (`https://developerservices2.apple.com/services/QH65B2/…`) only when v1 lacks
   the information: the list of teams, and the expiration dates of the App IDs
@@ -121,32 +120,64 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
 - **Sign-in** goes through GrandSlam (`gsa.apple.com`, SRP), with Anisette
   headers (`X-Apple-I-MD`…) that identify the machine. They come from a remote
   anisette-v3 server: local ADI doesn't work (`adid` needs an entitlement since
-  macOS 27, and Apple refuses Android's ADI with -29003).
+  macOS 27, and Apple refuses Android's ADI with `-29003`).
 - After sign-in, the account is identified by its `adsid` (stable, the same
   whatever was typed) and named by `acname` (canonical name, usually the primary
   email address). `appleId` is only what was typed.
 - Apple binds a session to the Anisette identity: resetting the Anisette data
-  expires every session (developer API error 1100), and accounts must sign in
-  again.
-- Known developer API errors: 1100 session expired (v1 answers instead an
-  error with the code `NOT_AUTHORIZED` and the status 401, without a result
-  code), 9120 maximum of 10 App IDs in 7 days (free teams), 7460 certificate
-  limit reached.
-- Known GrandSlam errors: -22406 incorrect password, -20101 incorrect account
-  or password, -20209 locked account, -21669 incorrect two-factor code; HTTP 503
-  happens during the code check. Provisioning: -29003 refused. ADI error -45061:
-  the server doesn't know the identity, provision again.
-- Free teams: at most 3 apps installed per device, and 10 App IDs created
-  every 7 days, deleted ones included. An App ID expires 7 days after its
-  last profile: installing an app again pushes back its expiration. Neither
-  API gives when an App ID was created; QH65B2 `listAppIds.action` gives
-  `availableQuantity`, how many more the team can create now.
+  expires every session, and accounts must sign in again.
+- Since 2026-12-25, GrandSlam and the provisioning must name the client app
+  (`X-Apple-Client-App-Name`, `X-Apple-I-Client-Bundle-Id`, `capp` in the
+  `cpd`), with a serial number other than `0` and the same client info in both:
+  otherwise `-20970` at sign-in, or `-29004` when Apple refuses the identity,
+  for good. When such a change is needed, raise `IDENTITY_VERSION`
+  (`sideroad_auth`): the app then resets the identities saved with another
+  version, and asks the accounts to sign in again.
+- When a session is expired, the new `v1` API answers with an HTTP 401 status
+  code and the following JSON payload:
+  ```json
+  {
+    "errors": [
+      {
+        "status": "401",
+        "code": "NOT_AUTHORIZED",
+        "title": "Authentication failed",
+        "detail": "Your session has expired. Please log in."
+      }
+    ]
+  }
+  ```
+- Known GrandSlam and Xcode API errors:
+  - `1100`: Your session has expired. Please log in.
+  - `7460`: You already have a current iOS Development certificate or a
+    pending certificate request.
+  - `9120`: Your maximum App ID limit has been reached. You may create up to
+    10 App IDs every 7 days.
+  - `-20101`: Your Apple ID or password was entered incorrectly.
+  - `-20209`: This Apple Account has been locked for security reasons. Visit
+    iForgot to reset your account (https://iforgot.apple.com).
+  - `-20970`: Your account information was entered incorrectly.
+  - `-21669`: Incorrect verification code.
+  - `-22406`: Enter the correct password for this Apple Account.
+  - `-29003` (provisioning) or `-29004` (GrandSlam): This action could not be
+    completed due to possible environment mismatch.
+- Anisette servers return `ADI error -45061` when ADI doesn't consider the
+  device identity sent (`identifier` and `adi_pb`) as provisioned. The backend
+  then provisions it again with the same device ID, and asks the Anisette
+  server for the headers again.
+- Free teams: at most 3 apps installed per device, and 10 App IDs created every
+  7 days, deleted ones included. An App ID expires 7 days after its last
+  profile: installing an app again pushes back its expiration. Neither API
+  gives when an App ID was created, but `QH65B2`'s `listAppIds.action` endpoint
+  gives `availableQuantity` (how many more the team can create now).
+- Add each new error code that an Apple API returns to the known errors above,
+  as "`<code>`: Error message", with Apple's message in English.
 
 ## Crates
 
 - `sideroad_auth`: remote Anisette client, GrandSlam sign-in, two-factor codes,
   tokens.
-- `sideroad_developer`: typed developer API client.
+- `sideroad_developer`: typed Xcode API client.
 - `sideroad_signing`: bundle model, App ID and app group plan, signing, tweaks,
   imported provisioning profiles.
 - `sideroad_device`: devices through usbmuxd, installation, pairing.

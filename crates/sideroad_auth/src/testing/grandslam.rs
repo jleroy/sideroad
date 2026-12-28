@@ -145,8 +145,21 @@ fn service_response(response: Dictionary) -> Response {
     plist(dict([("Response", Value::Dictionary(response))]))
 }
 
+/// Checks that the request names the app signing in, once.
+fn check_client_app(headers: &axum::http::HeaderMap) {
+    for name in [
+        "X-Apple-Client-App-Name",
+        "X-Apple-I-Client-Bundle-Id",
+        "X-Xcode-Version",
+    ] {
+        assert_eq!(headers.get_all(name).iter().count(), 1, "{name}");
+    }
+    assert_eq!(headers["X-Apple-Client-App-Name"], "Xcode");
+}
+
 /// Checks the identity token of the two-factor requests.
 fn check_identity(headers: &axum::http::HeaderMap) {
+    check_client_app(headers);
     let token = headers["X-Apple-Identity-Token"].to_str().unwrap();
     let token = BASE64.decode(token).unwrap();
     assert_eq!(token, format!("{ADSID}:{IDMS_TOKEN}").as_bytes());
@@ -154,6 +167,7 @@ fn check_identity(headers: &axum::http::HeaderMap) {
 
 async fn service_route(
     State(state): State<SharedGsa>,
+    headers: axum::http::HeaderMap,
     body: String,
 ) -> Response {
     use sha2::Sha256;
@@ -172,12 +186,10 @@ async fn service_route(
     let request = body.as_dictionary().unwrap()["Request"]
         .as_dictionary()
         .unwrap();
-    assert!(
-        request["cpd"]
-            .as_dictionary()
-            .unwrap()
-            .contains_key("X-Apple-I-MD")
-    );
+    check_client_app(&headers);
+    let cpd = request["cpd"].as_dictionary().unwrap();
+    assert!(cpd.contains_key("X-Apple-I-MD"));
+    assert_eq!(cpd["capp"].as_string(), Some("Xcode"));
     let text = |key: &str| request[key].as_string().unwrap().to_owned();
     let bytes = |key: &str| request[key].as_data().unwrap().to_vec();
     match text("o").as_str() {

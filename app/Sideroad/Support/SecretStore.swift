@@ -46,10 +46,14 @@ final class SecretStore: SigningKeyStore, AnisetteIdentityStore,
     private struct StoredIdentity: Codable {
         var deviceID: String
         var provisioningData: Data
+        /// Version of the provisioning that created it: missing from the
+        /// identities provisioned before versions, all outdated.
+        var version: UInt32?
 
         enum CodingKeys: String, CodingKey {
             case deviceID = "device_id"
             case provisioningData = "provisioning_data"
+            case version
         }
     }
 
@@ -110,6 +114,20 @@ final class SecretStore: SigningKeyStore, AnisetteIdentityStore,
         try updateSecrets { $0.anisette = nil }
     }
 
+    /// Forgets the Anisette identity if it was provisioned by another
+    /// version than `anisetteIdentityVersion()`, which Apple may refuse.
+    /// Returns whether it was forgotten.
+    func removeOutdatedAnisetteIdentity() throws -> Bool {
+        let outdated = try withSecrets { secrets in
+            secrets.anisette.map { $0.version != anisetteIdentityVersion() }
+                ?? false
+        }
+        if outdated {
+            try removeAnisetteIdentity()
+        }
+        return outdated
+    }
+
     // MARK: AnisetteIdentityStore
 
     func anisetteIdentity() -> AnisetteIdentity? {
@@ -118,7 +136,8 @@ final class SecretStore: SigningKeyStore, AnisetteIdentityStore,
                 secrets.anisette.map {
                     AnisetteIdentity(
                         deviceId: $0.deviceID,
-                        provisioningData: $0.provisioningData
+                        provisioningData: $0.provisioningData,
+                        version: $0.version ?? 0
                     )
                 }
             }
@@ -133,7 +152,8 @@ final class SecretStore: SigningKeyStore, AnisetteIdentityStore,
             try updateSecrets {
                 $0.anisette = StoredIdentity(
                     deviceID: identity.deviceId,
-                    provisioningData: identity.provisioningData
+                    provisioningData: identity.provisioningData,
+                    version: identity.version
                 )
             }
         } catch {

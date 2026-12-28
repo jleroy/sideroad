@@ -4,7 +4,10 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use serde::{Deserialize, Serialize};
 
-use super::{Error, GrandSlam, Session, SignIn, check_status, dictionary};
+use super::{
+    CLIENT_APP_HEADERS, Error, GrandSlam, Session, SignIn, check_status,
+    dictionary,
+};
 
 /// Where Apple sent the code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -252,6 +255,9 @@ impl Challenge {
             .http
             .request(method, format!("{}{path}", grandslam.url));
         for (name, value) in headers.xcode(&grandslam.locale) {
+            builder = builder.header(name, value);
+        }
+        for (name, value) in CLIENT_APP_HEADERS {
             builder = builder.header(name, value);
         }
         Ok(builder

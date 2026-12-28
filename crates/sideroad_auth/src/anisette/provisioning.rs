@@ -9,11 +9,10 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio_tungstenite::tungstenite::Message;
 
-use super::{Anisette, ClientInfo, Error, Identity, client_time, identity};
-
-/// Client info of the lookup request, as sent by macOS.
-const LOOKUP_CLIENT_INFO: &str = "<MacBookPro13,2> <macOS;13.1;22C65> \
-     <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
+use super::{
+    Anisette, CLIENT_APP_HEADERS, ClientInfo, Error, Identity, SERIAL_NUMBER,
+    XCODE_VERSION, client_time, identity,
+};
 
 /// Messages of the server.
 #[derive(Deserialize)]
@@ -34,7 +33,6 @@ impl Anisette {
     ) -> Result<Identity, Error> {
         let lookup = self
             .apple_request(self.http.get(&self.lookup_url), client, &device_id)
-            .header("X-Mme-Client-Info", LOOKUP_CLIENT_INFO)
             .send()
             .await?
             .bytes()
@@ -117,7 +115,6 @@ impl Anisette {
         let _ = Value::Dictionary(body).to_writer_xml(&mut buffer);
         let response = self
             .apple_request(self.http.post(url), client, device_id)
-            .header("X-Mme-Client-Info", &client.client_info)
             .body(buffer)
             .send()
             .await?
@@ -128,14 +125,22 @@ impl Anisette {
         Ok(response)
     }
 
-    /// Adds the headers of a provisioning request to Apple.
+    /// Adds the headers of a provisioning request to Apple: the same Mac
+    /// and app as at sign-in, or Apple refuses the identity (-29004).
     fn apple_request(
         &self,
-        builder: reqwest::RequestBuilder,
+        mut builder: reqwest::RequestBuilder,
         client: &ClientInfo,
         device_id: &[u8; 16],
     ) -> reqwest::RequestBuilder {
+        for (name, value) in CLIENT_APP_HEADERS {
+            builder = builder.header(name, value);
+        }
         builder
+            .header("X-Mme-Client-Info", &client.client_info)
+            .header("X-Apple-I-SRL-NO", SERIAL_NUMBER)
+            .header("X-Xcode-Version", XCODE_VERSION)
+            .header("X-Apple-App-Info", "com.apple.gs.xcode.auth")
             .header("User-Agent", &client.user_agent)
             .header("Content-Type", "text/x-xml-plist")
             .header("X-Apple-I-MD-LU", identity::local_user_id(device_id))
