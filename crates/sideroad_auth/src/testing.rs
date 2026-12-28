@@ -227,8 +227,26 @@ async fn headers_route(
     Json(response).into_response()
 }
 
-async fn lookup_route(State(state): State<Shared>) -> Response {
+/// Checks that a provisioning request presents a Mac and the app signing
+/// in, once.
+fn check_provisioning(headers: &axum::http::HeaderMap) {
+    for name in [
+        "X-Apple-Client-App-Name",
+        "X-Apple-I-Client-Bundle-Id",
+        "X-Apple-I-SRL-NO",
+        "X-Mme-Client-Info",
+    ] {
+        assert_eq!(headers.get_all(name).iter().count(), 1, "{name}");
+    }
+    assert_eq!(headers["X-Apple-I-SRL-NO"], crate::anisette::SERIAL_NUMBER);
+}
+
+async fn lookup_route(
+    State(state): State<Shared>,
+    headers: axum::http::HeaderMap,
+) -> Response {
     let state = state.lock().unwrap();
+    check_provisioning(&headers);
     if state.broken_lookup {
         return plist(dict([("urls", Value::String("none".into()))]));
     }
@@ -253,14 +271,23 @@ fn apple_status(state: &AnisetteState) -> Value {
     ]))
 }
 
-async fn start_route(State(state): State<Shared>) -> Response {
+async fn start_route(
+    State(state): State<Shared>,
+    headers: axum::http::HeaderMap,
+) -> Response {
     let state = state.lock().unwrap();
+    check_provisioning(&headers);
     let response =
         dict([("spim", "SPIM".into()), ("Status", apple_status(&state))]);
     plist(dict([("Response", Value::Dictionary(response))]))
 }
 
-async fn finish_route(State(state): State<Shared>, body: String) -> Response {
+async fn finish_route(
+    State(state): State<Shared>,
+    headers: axum::http::HeaderMap,
+    body: String,
+) -> Response {
+    check_provisioning(&headers);
     let mut state = state.lock().unwrap();
     let request = Value::from_reader_xml(body.as_bytes()).unwrap();
     state.cpim = request

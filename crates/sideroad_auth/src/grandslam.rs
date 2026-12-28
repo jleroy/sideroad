@@ -10,7 +10,7 @@ use hmac::{Hmac, KeyInit, Mac};
 use plist::{Dictionary, Value};
 use sha2::Sha256;
 
-use crate::anisette::{self, Anisette, Headers};
+use crate::anisette::{self, Anisette, CLIENT_APP_HEADERS, Headers};
 use crate::{Adsid, Locale};
 pub use two_factor::{Challenge, CodeMethod, PhoneNumber};
 
@@ -118,6 +118,7 @@ impl GrandSlam {
             .collect();
         for (name, value) in [
             ("bootstrap", "true"),
+            ("capp", "Xcode"),
             ("icscrec", "true"),
             ("loc", &self.locale.to_string()),
             ("pbe", "false"),
@@ -147,14 +148,17 @@ impl GrandSlam {
         let mut buffer = Vec::new();
         // Writing to memory can't fail.
         let _ = body.to_writer_xml(&mut buffer);
-        let response = self
-            .http
-            .post(format!("{}{SERVICE_PATH}", self.url))
+        let mut builder = self.http.post(format!("{}{SERVICE_PATH}", self.url));
+        for (name, value) in CLIENT_APP_HEADERS {
+            builder = builder.header(name, value);
+        }
+        let response = builder
             .header("Content-Type", "text/x-xml-plist")
             .header("Accept", "*/*")
             .header("Accept-Language", self.locale.language_tag())
             .header("User-Agent", &headers.user_agent)
             .header("X-MMe-Client-Info", headers.auth_kit_client_info())
+            .header("X-Xcode-Version", anisette::XCODE_VERSION)
             .body(buffer)
             .send()
             .await?;

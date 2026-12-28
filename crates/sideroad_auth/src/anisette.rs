@@ -30,6 +30,21 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 /// about 90 seconds (observed, not documented by Apple).
 const LIFETIME: Duration = Duration::from_secs(75);
 
+/// Version of Xcode presented to Apple, in `X-Xcode-Version`.
+pub(crate) const XCODE_VERSION: &str = "27.0 (27A5218g)";
+
+/// The app signing in, in the headers of the sign-in and provisioning
+/// requests: since 2026-12-25, Apple refuses a sign-in that doesn't
+/// name it (-20970), and refuses most identities provisioned without it
+/// (-29004).
+pub(crate) const CLIENT_APP_HEADERS: [(&str, &str); 2] = [
+    ("X-Apple-Client-App-Name", "Xcode"),
+    ("X-Apple-I-Client-Bundle-Id", "com.apple.dt.Xcode"),
+];
+
+/// Serial number of a Mac, in `X-Apple-I-SRL-NO`: Apple accepts this one.
+pub(crate) const SERIAL_NUMBER: &str = "C02000000000";
+
 /// Framework of macOS that signs in, in `X-Mme-Client-Info`.
 const AUTH_KIT: &str = "com.apple.AuthKit/1 (com.apple.akd/1.0)";
 
@@ -84,8 +99,7 @@ impl Headers {
     pub fn machine(&self, locale: &Locale) -> Vec<(&'static str, String)> {
         vec![
             ("X-Apple-I-Client-Time", client_time()),
-            // The serial number of a Mac: Apple accepts this one.
-            ("X-Apple-I-SRL-NO", "0".to_owned()),
+            ("X-Apple-I-SRL-NO", SERIAL_NUMBER.to_owned()),
             ("X-Apple-I-TimeZone", "UTC".to_owned()),
             ("X-Apple-Locale", locale.to_string()),
             ("X-Apple-I-MD-RINFO", self.routing_info.clone()),
@@ -113,7 +127,7 @@ impl Headers {
         headers.extend([
             ("X-Mme-Client-Info", self.auth_kit_client_info()),
             ("X-Apple-App-Info", "com.apple.gs.xcode.auth".to_owned()),
-            ("X-Xcode-Version", "11.2 (11B41)".to_owned()),
+            ("X-Xcode-Version", XCODE_VERSION.to_owned()),
         ]);
         headers
     }
@@ -407,6 +421,7 @@ mod tests {
         assert_eq!(value("X-Apple-I-MD-M"), "M");
         assert_eq!(value("X-Mme-Device-Id"), "DEVICE");
         assert_eq!(value("X-Apple-App-Info"), "com.apple.gs.xcode.auth");
+        assert_eq!(value("X-Xcode-Version"), XCODE_VERSION);
         assert_eq!(value("X-Apple-I-Client-Time").len(), 20);
         // Without three parts, the client info is kept as is.
         assert_eq!(
