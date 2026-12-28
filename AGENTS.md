@@ -128,8 +128,10 @@ AGENTS.md  Cargo.toml  Makefile  README.md  LICENSE
 - Apple binds a session to the Anisette identity: resetting the Anisette data
   expires every session (developer API error 1100), and accounts must sign in
   again.
-- Known developer API errors: 1100 session expired, 9120 maximum of 10 App IDs
-  in 7 days (free teams), 7460 certificate limit reached.
+- Known developer API errors: 1100 session expired (v1 answers instead an
+  error with the code `NOT_AUTHORIZED` and the status 401, without a result
+  code), 9120 maximum of 10 App IDs in 7 days (free teams), 7460 certificate
+  limit reached.
 - Known GrandSlam errors: -22406 incorrect password, -20101 incorrect account
   or password, -20209 locked account, -21669 incorrect two-factor code; HTTP 503
   happens during the code check. Provisioning: -29003 refused. ADI error -45061:

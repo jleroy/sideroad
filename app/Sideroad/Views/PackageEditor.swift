@@ -549,7 +549,7 @@ private struct TeamPicker: View {
                 Text("Choose a Team").tag(Choice?.none)
             }
             ForEach(accounts.accounts) { account in
-                Section(account.name) {
+                Section(account.canonicalName) {
                     ForEach(account.teams, id: \.id) { team in
                         Text("\(team.name) (\(team.id))")
                             .tag(Choice?.some(.team(accountID: account.id, id: team.id)))
