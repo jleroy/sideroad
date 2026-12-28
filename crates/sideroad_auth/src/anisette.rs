@@ -27,8 +27,8 @@ const LOOKUP_URL: &str = "https://gsa.apple.com/grandslam/GsService2/lookup";
 const TIMEOUT: Duration = Duration::from_secs(30);
 
 /// How long the headers are reused: the one-time password stays valid for
-/// about 90 seconds.
-const LIFETIME: Duration = Duration::from_secs(60);
+/// about 90 seconds (observed, not documented by Apple).
+const LIFETIME: Duration = Duration::from_secs(75);
 
 /// Framework of macOS that signs in, in `X-Mme-Client-Info`.
 const AUTH_KIT: &str = "com.apple.AuthKit/1 (com.apple.akd/1.0)";
@@ -200,7 +200,7 @@ impl Anisette {
         self
     }
 
-    /// Current headers, reused for a minute.
+    /// Current headers, reused for `LIFETIME`.
     pub async fn headers(&self) -> Result<Headers, Error> {
         let mut state = self.state.lock().await;
         if let Some((time, headers)) = &state.headers
@@ -429,7 +429,7 @@ mod tests {
         assert_eq!(saved.provisioning_data, b"ADI-1");
         assert_eq!(headers.device_id, identity::device_uuid(&saved.device_id));
 
-        // Reused for a minute, without asking the server.
+        // Reused for `LIFETIME`, without asking the server.
         anisette.headers().await.unwrap();
         assert_eq!(server.header_requests(), 1);
 
@@ -445,7 +445,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn refreshes_the_headers_after_a_minute() {
+    async fn refreshes_the_headers_after_their_lifetime() {
         let server = FakeAnisette::start().await;
         let anisette = anisette(&server, Arc::default());
         anisette.headers().await.unwrap();
