@@ -908,6 +908,16 @@
         }
       }
     },
+    "Default Method" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Méthode par défaut"
+          }
+        }
+      }
+    },
     "Default Team" : {
       "localizations" : {
         "fr" : {
@@ -1598,6 +1608,16 @@
         }
       }
     },
+    "Method preselected to sign apps." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Méthode présélectionnée pour signer les apps."
+          }
+        }
+      }
+    },
     "Name" : {
       "localizations" : {
         "fr" : {
@@ -2072,6 +2092,26 @@
         }
       }
     },
+    "Rename" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommer"
+          }
+        }
+      }
+    },
+    "Rename Profile" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommer le profil"
+          }
+        }
+      }
+    },
     "Replace" : {
       "localizations" : {
         "fr" : {
@@ -2182,6 +2222,36 @@
         }
       }
     },
+    "Restore" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétablir"
+          }
+        }
+      }
+    },
+    "Restore Original Name" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétablir le nom d’origine"
+          }
+        }
+      }
+    },
+    "Restore the original name of the profile?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rétablir le nom d’origine du profil ?"
+          }
+        }
+      }
+    },
     "Revoke" : {
       "localizations" : {
         "fr" : {
@@ -2278,6 +2348,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher les identifiants d’app…"
+          }
+        }
+      }
+    },
+    "Show Apple’s documentation for this entitlement" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher la documentation d’Apple sur ce droit"
           }
         }
       }
@@ -2871,6 +2951,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La clé privée de ce profil de provisionnement est introuvable. Veuillez supprimer le profil puis l’importer à nouveau."
+          }
+        }
+      }
+    },
+    "The profile will be named “%@” again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le profil s’appellera de nouveau « %@ »."
           }
         }
       }

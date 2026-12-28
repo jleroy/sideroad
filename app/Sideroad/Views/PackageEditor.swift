@@ -136,7 +136,7 @@ private struct StatusBar: View {
                 .keyboardShortcut(exportsOnly ? .defaultAction : nil)
                 // Unmodified, or unsigned without changes, the app would be
                 // the same as the opened file.
-                .disabled(session.options.mode == .unmodified || (exportsOnly && !hasChanges) || needsTeam || needsProfile)
+                .disabled(session.options.mode == .unmodified || (exportsOnly && !hasChanges) || needsTeam || needsProfile || waitsForProfileChanges)
                 .help(exportHelp)
                 Button("Install") {
                     if let device = model.selectedDevice {
@@ -144,7 +144,7 @@ private struct StatusBar: View {
                     }
                 }
                 .keyboardShortcut(exportsOnly ? nil : .defaultAction)
-                .disabled(model.selectedDevice == nil || exportsOnly || isAdHocOnMac || needsTeam || needsProfile)
+                .disabled(model.selectedDevice == nil || exportsOnly || isAdHocOnMac || needsTeam || needsProfile || waitsForProfileChanges)
                 .help(installHelp)
             }
         }
@@ -217,6 +217,13 @@ private extension StatusBar {
             && !profiles.available(for: model.selectedDevice?.udid).contains { $0.id == session.profileID }
     }
 
+    /// The changes of the profile, such as the entitlements it removes, are
+    /// shown before the app is signed with it.
+    var waitsForProfileChanges: Bool {
+        session.options.mode == .profile
+            && !session.hasReadProfileChanges(of: session.profileID)
+    }
+
     var installHelp: String {
         if exportsOnly {
             return String(localized: "An unsigned app can’t be installed. Choose another signing method to install it.")
@@ -284,13 +291,7 @@ private struct SigningForm: View {
 
             Section {
                 Picker(selection: $session.options.mode) {
-                    Text("Apple Account").tag(SigningMode.appleAccount)
-                    Text("Provisioning Profile").tag(SigningMode.profile)
-                    Text("Ad Hoc").tag(SigningMode.adHoc)
-                    Divider()
-                    Text("Don’t Sign").tag(SigningMode.unsigned)
-                    Divider()
-                    Text("Don’t Modify").tag(SigningMode.unmodified)
+                    SigningModeChoices()
                 } label: {
                     Text("Method")
                     Text(session.options.mode.explanation)
@@ -497,6 +498,19 @@ private struct FileRow: View {
     }
 }
 
+/// The signing methods, as the items of a picker.
+struct SigningModeChoices: View {
+    var body: some View {
+        Text("Apple Account").tag(SigningMode.appleAccount)
+        Text("Provisioning Profile").tag(SigningMode.profile)
+        Text("Ad Hoc").tag(SigningMode.adHoc)
+        Divider()
+        Text("Don’t Sign").tag(SigningMode.unsigned)
+        Divider()
+        Text("Don’t Modify").tag(SigningMode.unmodified)
+    }
+}
+
 private extension SigningMode {
     var explanation: LocalizedStringKey {
         switch self {
@@ -605,7 +619,7 @@ private struct ProfilePicker: View {
                 Text("Choose a Profile").tag(Choice?.none)
             }
             ForEach(available) { profile in
-                Text("\(profile.info.name) (\(profile.info.teamId))")
+                Text("\(profile.name) (\(profile.info.teamId))")
                     .tag(Choice?.some(.profile(profile.id)))
             }
             Divider()
@@ -651,6 +665,13 @@ private struct ProfileWarnings: View {
     /// Name of the device the app is installed on.
     let deviceName: String
 
+    /// The page of Apple's documentation on the entitlement `key`. Apple
+    /// doesn't document every entitlement: some of these pages don't exist.
+    private static func documentation(of key: String) -> URL? {
+        URL(string: "https://developer.apple.com/documentation/bundleresources/entitlements/")?
+            .appending(path: key)
+    }
+
     var body: some View {
         if changes.replacesAppGroups {
             Label("The app groups of the app are replaced by those of the provisioning profile: their data will be shared with the other apps signed with this certificate installed on “\(deviceName)”.", systemImage: "exclamationmark.triangle")
@@ -660,11 +681,20 @@ private struct ProfileWarnings: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("The provisioning profile doesn’t allow these entitlements, they will be removed:")
                     ForEach(changes.removedEntitlements, id: \.self) { key in
-                        Text(verbatim: "• \(key)")
+                        HStack(spacing: 4) {
+                            Text(verbatim: "• \(key)")
+                                .font(.callout.monospaced())
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                            if let url = Self.documentation(of: key) {
+                                Link(destination: url) {
+                                    Label("Show Apple’s documentation for this entitlement", systemImage: "questionmark.circle")
+                                        .labelStyle(.iconOnly)
+                                }
+                                .help("Show Apple’s documentation for this entitlement")
+                            }
+                        }
                     }
-                    .font(.callout.monospaced())
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
                 }
             } icon: {
                 Image(systemName: "exclamationmark.triangle")

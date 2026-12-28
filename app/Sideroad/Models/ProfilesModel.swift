@@ -4,8 +4,9 @@ import os
 
 /// Provisioning profiles imported with the private key of their
 /// certificate, to sign without an Apple Account: each profile in its own
-/// folder of the app's data, named after its UUID, and its key in the
-/// Keychain.
+/// folder of the app's data, named after its UUID, its key in the Keychain,
+/// and its settings, such as the name given in Sideroad, in the user
+/// defaults.
 @MainActor
 @Observable
 final class ProfilesModel {
@@ -14,8 +15,19 @@ final class ProfilesModel {
         let info: ProfileInfo
         /// The `.mobileprovision` file.
         let data: Data
+        /// Name given in Sideroad, in place of the one of the profile.
+        let customName: String?
 
         var id: String { info.uuid }
+
+        var name: String { customName ?? info.name }
+    }
+
+    /// Settings of a profile, saved in the user defaults by UUID.
+    private struct Settings: Codable {
+        var name: String?
+
+        var isEmpty: Bool { name == nil }
     }
 
     private(set) var profiles: [SavedProfile] = []
@@ -25,6 +37,8 @@ final class ProfilesModel {
     var presentedError: PresentedError?
 
     private let secrets: SecretStore
+    private let defaults = UserDefaults.standard
+    private static let settingsKey = "profiles"
 
     /// Where the profiles are saved:
     /// `~/Library/Application Support/Sideroad/Provisioning Profiles`.
@@ -54,6 +68,7 @@ final class ProfilesModel {
 
     /// Reads the saved profiles, sorted by name.
     func load() {
+        let settings = loadSettings()
         let folders = (try? FileManager.default.contentsOfDirectory(
             at: Self.directory,
             includingPropertiesForKeys: nil,
@@ -63,13 +78,51 @@ final class ProfilesModel {
             let url = folder.appending(path: Self.fileName)
             guard let data = try? Data(contentsOf: url) else { return nil }
             do {
-                return SavedProfile(info: try profileInfo(profile: data), data: data)
+                let info = try profileInfo(profile: data)
+                return SavedProfile(
+                    info: info,
+                    data: data,
+                    customName: settings[info.uuid]?.name
+                )
             } catch {
                 Logger.profiles.error("Cannot read \(url.path(percentEncoded: false)): \(error)")
                 return nil
             }
         }
-        .sorted { $0.info.name.localizedStandardCompare($1.info.name) == .orderedAscending }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// Gives the profile `id` the name `name` in Sideroad, or its own name
+    /// again if `name` is nil, empty or the same.
+    func rename(_ id: String, to name: String?) {
+        guard let profile = profiles.first(where: { $0.id == id }) else { return }
+        let name = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        var settings = loadSettings()
+        var profileSettings = settings[id] ?? Settings()
+        profileSettings.name = name.flatMap {
+            $0.isEmpty || $0 == profile.info.name ? nil : $0
+        }
+        settings[id] = profileSettings.isEmpty ? nil : profileSettings
+        saveSettings(settings)
+        load()
+    }
+
+    private func loadSettings() -> [String: Settings] {
+        guard let data = defaults.data(forKey: Self.settingsKey) else { return [:] }
+        do {
+            return try JSONDecoder().decode([String: Settings].self, from: data)
+        } catch {
+            Logger.profiles.error("Cannot read the profile settings: \(error)")
+            return [:]
+        }
+    }
+
+    private func saveSettings(_ settings: [String: Settings]) {
+        if settings.isEmpty {
+            defaults.removeObject(forKey: Self.settingsKey)
+        } else if let data = try? JSONEncoder().encode(settings) {
+            defaults.set(data, forKey: Self.settingsKey)
+        }
     }
 
     /// Imports the profile with the private key of the `.p12` file, which
@@ -130,6 +183,9 @@ final class ProfilesModel {
         if FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) {
             try FileManager.default.removeItem(at: folder)
         }
+        var settings = loadSettings()
+        settings[profile.id] = nil
+        saveSettings(settings)
         load()
         if selectedID == profile.id { selectedID = profiles.first?.id }
     }

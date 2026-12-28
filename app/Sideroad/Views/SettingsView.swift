@@ -74,10 +74,20 @@ private enum SettingsTab: Hashable {
 private struct GeneralSettings: View {
     let model: AccountsModel
     @State private var language = AppLanguage.selected
+    @AppStorage(SigningMode.defaultsKey) private var defaultMode = SigningMode.appleAccount.storageName
 
     var body: some View {
         Form {
             Section {
+                Picker(selection: Binding(
+                    get: { SigningMode(storageName: defaultMode) ?? .appleAccount },
+                    set: { defaultMode = $0.storageName }
+                )) {
+                    SigningModeChoices()
+                } label: {
+                    Text("Default Method")
+                    Text("Method preselected to sign apps.")
+                }
                 Picker(selection: defaultTeam) {
                     Text(String(localized: "None (Team)", defaultValue: "None", comment: "No team to sign with."))
                         .tag(TeamChoice?.none)
