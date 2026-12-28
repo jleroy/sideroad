@@ -42,7 +42,7 @@ struct InstallCommand: AsyncParsableCommand {
         _ = try await runInstallation(
             title: title,
             accounts: accounts,
-            account: try signing.signingAccount(accounts: accounts),
+            account: try await signing.signingAccount(accounts: accounts),
             profile: try signing.signingProfile(profiles: profiles, device: target.udid),
             package: opened,
             options: options,
@@ -113,7 +113,7 @@ struct ExportCommand: AsyncParsableCommand {
         let result = try await runInstallation(
             title: String(localized: "The app could not be exported."),
             accounts: accounts,
-            account: try signing.signingAccount(accounts: accounts),
+            account: try await signing.signingAccount(accounts: accounts),
             profile: try signing.signingProfile(profiles: profiles, device: nil),
             package: opened,
             options: options,
@@ -260,11 +260,13 @@ struct SigningArguments: ParsableArguments {
 
     /// The account and team chosen, which must have been added in the app.
     @MainActor
-    func signingAccount(accounts: AccountsModel) throws -> SigningAccount? {
+    func signingAccount(accounts: AccountsModel) async throws -> SigningAccount? {
         guard method == .appleAccount, let account, let team else { return nil }
-        guard let found = accounts.accounts.first(where: { $0.canonicalName == account }) else {
+        guard var found = accounts.accounts.first(where: { $0.canonicalName == account }) else {
             throw CommandFailure("No account has the address \(account): see 'sideroad accounts'.")
         }
+        await accounts.refreshExpiredTeams(of: found)
+        found = accounts.accounts.first { $0.id == found.id } ?? found
         guard found.teams.contains(where: { $0.id == team }) else {
             throw CommandFailure("The account \(account) has no team \(team): see 'sideroad teams'.")
         }

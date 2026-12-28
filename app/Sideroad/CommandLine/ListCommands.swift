@@ -55,7 +55,9 @@ struct TeamsCommand: AsyncParsableCommand {
 
     @MainActor
     func run() async throws {
-        var accounts = AccountsModel().accounts
+        let model = AccountsModel()
+        await model.refreshExpiredTeams()
+        var accounts = model.accounts
         if let account {
             accounts = accounts.filter { $0.canonicalName == account }
             guard !accounts.isEmpty else {

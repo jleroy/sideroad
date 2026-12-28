@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import os
 import UniformTypeIdentifiers
 
 /// Apple Accounts saved on this Mac, shared by the main window and the
@@ -223,6 +224,27 @@ final class AccountsModel {
         }
     }
 
+    /// How long the teams of an account are used before they are asked to
+    /// Apple again.
+    private static let teamsLifetime: TimeInterval = 24 * 60 * 60
+
+    /// Asks Apple again for the teams of the accounts, or only of
+    /// `account`, when they are older than `teamsLifetime`. Failures are
+    /// only logged: the saved teams are kept.
+    func refreshExpiredTeams(of account: Account? = nil) async {
+        let expired = accounts.filter { candidate in
+            (account == nil || candidate.id == account?.id)
+                && Date.now.timeIntervalSince(candidate.teamsUpdatedAt) > Self.teamsLifetime
+        }
+        for account in expired {
+            do {
+                try await updateTeams(of: account)
+            } catch {
+                Logger.accounts.error("Cannot refresh the teams of an account: \(error)")
+            }
+        }
+    }
+
     private func updateTeams(of account: Account) async throws {
         guard !refreshingTeams.contains(account.id) else { return }
         refreshingTeams.insert(account.id)
@@ -274,6 +296,25 @@ final class AccountsModel {
     /// Lists that could not be loaded, by kind and `teamKey`.
     private var failedLists: Set<String> = []
 
+    /// When each list was loaded, by kind and `teamKey`.
+    private var listDates: [String: Date] = [:]
+
+    /// How long a list is shown before it is asked to Apple again: only
+    /// signing with an Apple Account changes it from this Mac, and it then
+    /// reloads the lists.
+    private static let listLifetime: TimeInterval = 24 * 60 * 60
+
+    /// Whether the list must be asked to Apple: it isn't loaded, or is too
+    /// old.
+    private func needsLoading(_ kind: TeamList.Kind, key: String, loaded: Bool) -> Bool {
+        guard loaded, let date = listDates["\(kind)/\(key)"] else { return true }
+        return Date.now.timeIntervalSince(date) > Self.listLifetime
+    }
+
+    private func setLoaded(_ kind: TeamList.Kind, key: String) {
+        listDates["\(kind)/\(key)"] = .now
+    }
+
     /// Whether the last loading of the list failed, while it isn't loaded.
     func loadingFailed(_ kind: TeamList.Kind, key: String) -> Bool {
         failedLists.contains("\(kind)/\(key)")
@@ -296,11 +337,17 @@ final class AccountsModel {
         "\(account.id)/\(team.id)"
     }
 
-    /// Asks Apple for the App IDs of the team, unless they are loaded and
-    /// `reload` is false.
+    /// Asks Apple for the App IDs of the team, unless they are loaded for
+    /// less than `listLifetime`, none has expired since, and `reload` is
+    /// false.
     func loadAppIDs(of team: TeamInfo, account: Account, reload: Bool = false) async {
         let key = teamKey(team, of: account)
-        guard reload || appIDs[key] == nil, !loadingAppIDs.contains(key) else { return }
+        // The App IDs available grow again once one expires.
+        let expired = appIDs[key]?.appIds
+            .compactMap(\.expirationDate).min()
+            .map { $0 < .now } ?? false
+        guard reload || expired || needsLoading(.appIDs, key: key, loaded: appIDs[key] != nil),
+              !loadingAppIDs.contains(key) else { return }
         loadingAppIDs.insert(key)
         defer { loadingAppIDs.remove(key) }
         setLoadingFailed(false, .appIDs, key: key)
@@ -309,6 +356,7 @@ final class AccountsModel {
                 account: try credentials(of: account),
                 teamId: team.id
             )
+            setLoaded(.appIDs, key: key)
         } catch {
             setLoadingFailed(true, .appIDs, key: key)
             presentedError = PresentedError(
@@ -364,10 +412,11 @@ final class AccountsModel {
     private(set) var loadingDevices: Set<String> = []
 
     /// Asks Apple for the devices registered by the team, unless they are
-    /// loaded and `reload` is false.
+    /// loaded for less than `listLifetime` and `reload` is false.
     func loadDevices(of team: TeamInfo, account: Account, reload: Bool = false) async {
         let key = teamKey(team, of: account)
-        guard reload || devices[key] == nil, !loadingDevices.contains(key) else { return }
+        guard reload || needsLoading(.devices, key: key, loaded: devices[key] != nil),
+              !loadingDevices.contains(key) else { return }
         loadingDevices.insert(key)
         defer { loadingDevices.remove(key) }
         setLoadingFailed(false, .devices, key: key)
@@ -376,6 +425,7 @@ final class AccountsModel {
                 account: try credentials(of: account),
                 teamId: team.id
             )
+            setLoaded(.devices, key: key)
         } catch {
             setLoadingFailed(true, .devices, key: key)
             presentedError = PresentedError(
@@ -394,10 +444,11 @@ final class AccountsModel {
     private(set) var loadingCertificates: Set<String> = []
 
     /// Asks Apple for the development certificates of the team, unless they
-    /// are loaded and `reload` is false.
+    /// are loaded for less than `listLifetime` and `reload` is false.
     func loadCertificates(of team: TeamInfo, account: Account, reload: Bool = false) async {
         let key = teamKey(team, of: account)
-        guard reload || certificates[key] == nil, !loadingCertificates.contains(key) else { return }
+        guard reload || needsLoading(.certificates, key: key, loaded: certificates[key] != nil),
+              !loadingCertificates.contains(key) else { return }
         loadingCertificates.insert(key)
         defer { loadingCertificates.remove(key) }
         setLoadingFailed(false, .certificates, key: key)
@@ -407,6 +458,7 @@ final class AccountsModel {
                 teamId: team.id,
                 keys: secrets
             )
+            setLoaded(.certificates, key: key)
         } catch {
             setLoadingFailed(true, .certificates, key: key)
             presentedError = PresentedError(
@@ -546,4 +598,11 @@ final class AccountsModel {
             identities: secrets
         )
     }
+}
+
+extension Logger {
+    static let accounts = Logger(
+        subsystem: "fr.harrycow.Sideroad",
+        category: "accounts"
+    )
 }

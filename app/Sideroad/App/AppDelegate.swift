@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         model.startMonitoringDevices()
+        Task { await accounts.refreshExpiredTeams() }
     }
 
     /// Apps opened from the Finder ("Open With", or dropped on the Dock icon).
