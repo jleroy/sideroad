@@ -1922,6 +1922,16 @@
         }
       }
     },
+    "Please sign in again to your Apple Accounts." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veuillez vous reconnecter à vos comptes Apple."
+          }
+        }
+      }
+    },
     "Profile" : {
       "localizations" : {
         "fr" : {
@@ -2342,6 +2352,16 @@
         }
       }
     },
+    "Show Accounts" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les comptes"
+          }
+        }
+      }
+    },
     "Show App IDs…" : {
       "localizations" : {
         "fr" : {
@@ -2621,6 +2641,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les données Anisette n’ont pas pu être réinitialisées."
+          }
+        }
+      }
+    },
+    "The Anisette data has been reset." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les données Anisette ont été réinitialisées."
           }
         }
       }

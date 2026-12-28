@@ -19,6 +19,11 @@ pub use identity::{Identity, IdentityStore};
 /// Server used when the app doesn't choose one.
 pub const DEFAULT_SERVER: &str = "https://mac-ani.jkcoxson.com";
 
+/// Version of the provisioning, saved with each identity. Raised when
+/// Apple starts refusing the identities provisioned before a change:
+/// the app then replaces them.
+pub const IDENTITY_VERSION: u32 = 1;
+
 /// Gives the provisioning addresses.
 const LOOKUP_URL: &str = "https://gsa.apple.com/grandslam/GsService2/lookup";
 

@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use sideroad_auth::anisette::IDENTITY_VERSION;
 use sideroad_auth::grandslam::{self, Challenge, CodeMethod};
 use sideroad_auth::{Adsid, Anisette, GrandSlam, GsToken, Locale, SignIn};
 use sideroad_developer::app_ids::AppIdQuota;
@@ -43,6 +44,9 @@ pub struct AnisetteIdentity {
     pub device_id: String,
     /// What ADI keeps after provisioning (`adi.pb`).
     pub provisioning_data: Vec<u8>,
+    /// Version of the provisioning that created it (see
+    /// [`anisette_identity_version`]).
+    pub version: u32,
 }
 
 /// Keeps the Anisette identity of this Mac. Called from background threads,
@@ -60,6 +64,9 @@ struct IdentityStore(Arc<dyn AnisetteIdentityStore>);
 impl sideroad_auth::IdentityStore for IdentityStore {
     fn identity(&self) -> Option<sideroad_auth::Identity> {
         let identity = self.0.anisette_identity()?;
+        if identity.version != IDENTITY_VERSION {
+            return None;
+        }
         let device_id = uuid::Uuid::parse_str(&identity.device_id).ok()?;
         Some(sideroad_auth::Identity {
             device_id: device_id.into_bytes(),
@@ -74,8 +81,16 @@ impl sideroad_auth::IdentityStore for IdentityStore {
                 .to_string()
                 .to_uppercase(),
             provisioning_data: identity.provisioning_data.clone(),
+            version: IDENTITY_VERSION,
         });
     }
+}
+
+/// Current version of the provisioning: an identity saved with another
+/// version must be replaced, and the accounts must sign in again.
+#[uniffi::export]
+pub fn anisette_identity_version() -> u32 {
+    IDENTITY_VERSION
 }
 
 /// Address of the anisette server used when none is chosen.
@@ -622,5 +637,60 @@ async fn ask_code(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use sideroad_auth::IdentityStore as _;
+
+    use super::*;
+
+    #[derive(Default)]
+    struct MemoryStore(Mutex<Option<AnisetteIdentity>>);
+
+    impl AnisetteIdentityStore for MemoryStore {
+        fn anisette_identity(&self) -> Option<AnisetteIdentity> {
+            self.0.lock().unwrap().clone()
+        }
+
+        fn save_anisette_identity(&self, identity: AnisetteIdentity) {
+            *self.0.lock().unwrap() = Some(identity);
+        }
+    }
+
+    #[test]
+    fn saves_the_identities_with_their_version() {
+        let memory = Arc::new(MemoryStore::default());
+        let store = IdentityStore(memory.clone());
+        assert!(store.identity().is_none());
+
+        store.save_identity(&sideroad_auth::Identity {
+            device_id: [1; 16],
+            provisioning_data: b"ADI".to_vec(),
+        });
+        let saved = memory.anisette_identity().unwrap();
+        assert_eq!(saved.version, IDENTITY_VERSION);
+        assert_eq!(saved.device_id, "01010101-0101-0101-0101-010101010101");
+        let identity = store.identity().unwrap();
+        assert_eq!(identity.device_id, [1; 16]);
+        assert_eq!(identity.provisioning_data, b"ADI");
+        assert_eq!(anisette_identity_version(), IDENTITY_VERSION);
+
+        // Provisioned before a change that Apple requires.
+        memory.save_anisette_identity(AnisetteIdentity {
+            version: IDENTITY_VERSION - 1,
+            ..saved.clone()
+        });
+        assert!(store.identity().is_none());
+
+        // An invalid identifier.
+        memory.save_anisette_identity(AnisetteIdentity {
+            device_id: "none".to_owned(),
+            ..saved
+        });
+        assert!(store.identity().is_none());
     }
 }

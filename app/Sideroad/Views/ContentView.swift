@@ -4,9 +4,11 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(AccountsModel.self) private var accounts
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var accounts = accounts
 
         NavigationSplitView {
             DeviceSidebar()
@@ -50,6 +52,15 @@ struct ContentView: View {
             Button("OK") {}
         } message: { error in
             Text(error.message)
+        }
+        .alert("The Anisette data has been reset.", isPresented: $accounts.showsAnisetteResetNotice) {
+            Button("Show Accounts") {
+                accounts.showsAccountsSettings = true
+                openSettings()
+            }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Please sign in again to your Apple Accounts.")
         }
     }
 }

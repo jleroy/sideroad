@@ -33,6 +33,13 @@ struct SettingsView: View {
         .onChange(of: profiles.isImporting, initial: true) {
             if profiles.isImporting { tab = .profiles }
         }
+        // "Show Accounts" in the main window.
+        .onChange(of: accounts.showsAccountsSettings, initial: true) {
+            if accounts.showsAccountsSettings {
+                tab = .accounts
+                accounts.showsAccountsSettings = false
+            }
+        }
         // "Show App IDs…" or "Show Certificates…" in the main window.
         .onChange(of: accounts.presentedTeamList?.id, initial: true) {
             if accounts.presentedTeamList != nil { tab = .accounts }
