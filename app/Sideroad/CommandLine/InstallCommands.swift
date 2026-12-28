@@ -262,7 +262,7 @@ struct SigningArguments: ParsableArguments {
     @MainActor
     func signingAccount(accounts: AccountsModel) throws -> SigningAccount? {
         guard method == .appleAccount, let account, let team else { return nil }
-        guard let found = accounts.accounts.first(where: { $0.name == account }) else {
+        guard let found = accounts.accounts.first(where: { $0.canonicalName == account }) else {
             throw CommandFailure("No account has the address \(account): see 'sideroad accounts'.")
         }
         guard found.teams.contains(where: { $0.id == team }) else {

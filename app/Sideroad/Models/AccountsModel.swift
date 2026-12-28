@@ -68,7 +68,7 @@ final class AccountsModel {
     private func load() {
         if let data = defaults.data(forKey: DefaultsKey.accounts) {
             do {
-                accounts = try JSONDecoder().decode([Account].self, from: data)
+                accounts = try SavedAccounts.decode(data)
             } catch {
                 presentedError = PresentedError(
                     title: String(localized: "The accounts could not be loaded."),
@@ -85,9 +85,9 @@ final class AccountsModel {
 
     private func save() {
         accounts.sort {
-            $0.name.localizedStandardCompare($1.name) == .orderedAscending
+            $0.canonicalName.localizedStandardCompare($1.canonicalName) == .orderedAscending
         }
-        if let data = try? JSONEncoder().encode(accounts) {
+        if let data = try? SavedAccounts.encode(accounts) {
             defaults.set(data, forKey: DefaultsKey.accounts)
         }
         defaults.set(defaultTeam?.accountID, forKey: DefaultsKey.defaultAccountID)
@@ -149,9 +149,10 @@ final class AccountsModel {
         try secrets.saveGSToken(signedIn.credentials.gsToken, adsid: adsid)
         let account = Account(
             id: adsid,
-            name: signedIn.name,
+            canonicalName: signedIn.name,
             firstName: signedIn.firstName,
-            teams: signedIn.teams
+            teams: signedIn.teams,
+            teamsUpdatedAt: .now
         )
         if signInChoosesTeam, signedIn.teams.count == 1 {
             teamChosenAtSignIn = TeamChoice(
@@ -211,25 +212,32 @@ final class AccountsModel {
 
     /// Asks Apple for the teams of the account.
     func refreshTeams(of account: Account) async {
-        guard !refreshingTeams.contains(account.id) else { return }
-        refreshingTeams.insert(account.id)
-        defer { refreshingTeams.remove(account.id) }
         do {
-            let teams = try await backend.teams(
-                account: try credentials(of: account)
-            )
-            guard let index = accounts.firstIndex(where: { $0.id == account.id })
-            else { return }
-            accounts[index].teams = teams
-            forgetDefaultTeamIfGone()
-            save()
+            try await updateTeams(of: account)
         } catch {
             presentedError = PresentedError(
-                title: String(localized: "The teams of “\(account.name)” could not be refreshed."),
+                title: String(localized: "The teams of “\(account.canonicalName)” could not be refreshed."),
                 error: error,
                 account: account
             )
         }
+    }
+
+    private func updateTeams(of account: Account) async throws {
+        guard !refreshingTeams.contains(account.id) else { return }
+        refreshingTeams.insert(account.id)
+        defer { refreshingTeams.remove(account.id) }
+        let teams = try await backend.teams(account: try credentials(of: account))
+        guard let index = accounts.firstIndex(where: { $0.id == account.id }) else { return }
+        accounts[index] = Account(
+            id: account.id,
+            canonicalName: accounts[index].canonicalName,
+            firstName: accounts[index].firstName,
+            teams: teams,
+            teamsUpdatedAt: .now
+        )
+        forgetDefaultTeamIfGone()
+        save()
     }
 
     // MARK: App IDs, devices and certificates
@@ -435,7 +443,7 @@ final class AccountsModel {
 
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.pkcs12]
-        panel.nameFieldStringValue = "\(account.name) \(team.id).p12"
+        panel.nameFieldStringValue = "\(account.canonicalName) \(team.id).p12"
         panel.canCreateDirectories = true
 
         Task {

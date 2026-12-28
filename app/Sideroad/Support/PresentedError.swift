@@ -48,7 +48,7 @@ struct PresentedError: Identifiable {
             self.showsCertificates = false
         }
         if (error as? SideroadError) == .SessionExpired, let account {
-            self.signInAgainEmail = account.name
+            self.signInAgainEmail = account.canonicalName
         } else {
             self.signInAgainEmail = nil
         }
@@ -89,7 +89,7 @@ struct PresentedError: Identifiable {
             }
             return limit + " " + String(localized: "Revoke a certificate that is no longer used, then try again.")
         case .SessionExpired:
-            return if let name = account?.name {
+            return if let name = account?.canonicalName {
                 String(localized: "Your session for “\(name)” has expired. Please sign in again and try again.")
             } else {
                 String(localized: "Your session has expired. Please sign in again and try again.")

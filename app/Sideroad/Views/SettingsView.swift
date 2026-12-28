@@ -92,7 +92,7 @@ private struct GeneralSettings: View {
                     Text(String(localized: "None (Team)", defaultValue: "None", comment: "No team to sign with."))
                         .tag(TeamChoice?.none)
                     ForEach(model.accounts) { account in
-                        Section(account.name) {
+                        Section(account.canonicalName) {
                             ForEach(account.teams, id: \.id) { team in
                                 Text("\(team.name) (\(team.id))")
                                     .tag(TeamChoice?.some(TeamChoice(accountID: account.id, teamID: team.id)))
@@ -225,7 +225,7 @@ private struct AccountsSettings: View {
         }
         .frame(height: 340)
         .confirmationDialog(
-            "Remove “\(accountToRemove?.name ?? "")” from This Mac?",
+            "Remove “\(accountToRemove?.canonicalName ?? "")” from This Mac?",
             isPresented: Binding(
                 get: { accountToRemove != nil },
                 set: { if !$0 { accountToRemove = nil } }
@@ -249,7 +249,7 @@ private struct AccountRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(account.displayName)
                 .lineLimit(1)
-            Text(account.name)
+            Text(account.canonicalName)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)

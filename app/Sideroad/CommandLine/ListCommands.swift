@@ -39,7 +39,7 @@ struct AccountsCommand: AsyncParsableCommand {
     func run() async throws {
         printTable(
             ["Account", "First Name"],
-            AccountsModel().accounts.map { [$0.name, $0.firstName] }
+            AccountsModel().accounts.map { [$0.canonicalName, $0.firstName] }
         )
     }
 }
@@ -57,7 +57,7 @@ struct TeamsCommand: AsyncParsableCommand {
     func run() async throws {
         var accounts = AccountsModel().accounts
         if let account {
-            accounts = accounts.filter { $0.name == account }
+            accounts = accounts.filter { $0.canonicalName == account }
             guard !accounts.isEmpty else {
                 throw CommandFailure("No account has the address \(account).")
             }
@@ -66,7 +66,7 @@ struct TeamsCommand: AsyncParsableCommand {
             ["Account", "Team ID", "Name", "Type"],
             accounts.flatMap { account in
                 account.teams.map { team in
-                    [account.name, team.id, team.name, team.isFree ? "free" : "paid"]
+                    [account.canonicalName, team.id, team.name, team.isFree ? "free" : "paid"]
                 }
             }
         )
