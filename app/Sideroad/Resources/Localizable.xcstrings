@@ -278,6 +278,16 @@
         }
       }
     },
+    "Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte"
+          }
+        }
+      }
+    },
     "Accounts" : {
       "localizations" : {
         "fr" : {
@@ -2475,6 +2485,16 @@
         }
       }
     },
+    "Sign in again if the session of this account has expired." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnectez-vous si la session de ce compte a expiré."
+          }
+        }
+      }
+    },
     "Sign In Again…" : {
       "localizations" : {
         "fr" : {
@@ -2541,6 +2561,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signer sans certificat, pour les appareils jailbreakés."
+          }
+        }
+      }
+    },
+    "Sign-in" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion"
           }
         }
       }

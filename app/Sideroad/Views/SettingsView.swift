@@ -230,7 +230,7 @@ private struct AccountsSettings: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(height: 340)
+        .frame(height: 430)
         .confirmationDialog(
             "Remove “\(accountToRemove?.canonicalName ?? "")” from This Mac?",
             isPresented: Binding(
@@ -277,6 +277,16 @@ private struct AccountDetail: View {
 
     var body: some View {
         Form {
+            Section("Account") {
+                LabeledContent {
+                    Button("Sign In Again…") {
+                        model.signInAgain(account.canonicalName)
+                    }
+                } label: {
+                    Text("Sign-in")
+                    Text("Sign in again if the session of this account has expired.")
+                }
+            }
             Section {
                 if let team = selectedTeam {
                     Picker("Team", selection: $selectedTeamID) {
@@ -325,6 +335,7 @@ private struct AccountDetail: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        .scrollDisabled(true)
         .onChange(of: account.id, initial: true) {
             selectedTeamID = account.teams.first?.id
         }
